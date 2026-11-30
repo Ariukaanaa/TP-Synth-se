@@ -34,17 +34,17 @@ public class Controller {
         }
         Schema schema = extraction.decouper(source, selection);
         schemas.add(schema);
-        return schema.image();
+        return schema.getImage();
     }
 
     public BufferedImage imageExtraite(int index) {
-        return schemas.get(index).image();
+        return schemas.get(index).getImage();
     }
 
     public BufferedImage enleverFond(int index) {
         Schema schema = schemas.get(index);
         extraction.enleverFond(schema);
-        return schema.image();
+        return schema.getImage();
     }
 
     public Path enregistrer(int index, Path dossier, String largeur, String hauteur) throws IOException {

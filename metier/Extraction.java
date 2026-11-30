@@ -1,6 +1,7 @@
 package metier;
 
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -11,7 +12,10 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Iterator;
+import java.util.LinkedList;
 import java.util.Locale;
+import java.util.Queue;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -24,12 +28,24 @@ public class Extraction {
         this.tolerance = tolerance;
     }
 
-    public record Schema(BufferedImage image, int couleurFond) {}
+    public static class Schema {
+        private final BufferedImage image;
+        private final int couleurFond;
+
+        private Schema(BufferedImage image, int couleurFond) {
+            this.image = image;
+            this.couleurFond = couleurFond;
+        }
+
+        public BufferedImage getImage() {
+            return image;
+        }
+    }
 
     public BufferedImage lireImage(File fichier) throws IOException {
         try (ImageInputStream entree = ImageIO.createImageInputStream(fichier)) {
             if (entree != null) {
-                var lecteurs = ImageIO.getImageReaders(entree);
+                Iterator<ImageReader> lecteurs = ImageIO.getImageReaders(entree);
                 if (lecteurs.hasNext()) {
                     ImageReader lecteur = lecteurs.next();
                     try {
@@ -48,6 +64,11 @@ public class Extraction {
     }
 
     public Schema decouper(BufferedImage source, Rectangle selection) {
+        Rectangle limites = new Rectangle(0, 0, source.getWidth(), source.getHeight());
+        if (!limites.contains(selection)) {
+            throw new IllegalArgumentException("La sélection doit rester dans les limites de l’image.");
+        }
+
         int couleurFond = source.getRGB(selection.x, selection.y);
         int finX = selection.x + selection.width;
         int finY = selection.y + selection.height;
@@ -75,56 +96,57 @@ public class Extraction {
         int largeur = maxX - minX + 1;
         int hauteur = maxY - minY + 1;
         BufferedImage copie = new BufferedImage(largeur, hauteur, BufferedImage.TYPE_INT_ARGB);
-        copie.setRGB(0, 0, largeur, hauteur,
-                source.getRGB(minX, minY, largeur, hauteur, null, 0, largeur), 0, largeur);
+        // Comme dans Extraire (TP3), on copie la zone pixel par pixel.
+        for (int y = 0; y < hauteur; y++) {
+            for (int x = 0; x < largeur; x++) {
+                copie.setRGB(x, y, source.getRGB(minX + x, minY + y));
+            }
+        }
         return new Schema(copie, couleurFond);
     }
 
     public void enleverFond(Schema schema) {
-        BufferedImage image = schema.image();
+        BufferedImage image = schema.getImage();
+        int fond = schema.couleurFond;
+        if ((fond >>> 24) == 0) {
+            // Les pixels qui correspondent à ce fond sont déjà transparents.
+            return;
+        }
+
         int largeur = image.getWidth();
         int hauteur = image.getHeight();
-        int[] pixels = image.getRGB(0, 0, largeur, hauteur, null, 0, largeur);
-        boolean[] visites = new boolean[pixels.length];
-        int[] file = new int[pixels.length];
-        int fin = 0;
+        Queue<Point> file = new LinkedList<Point>();
 
-        // Partir des bords et suivre les voisins par leurs côtés préserve les zones fermées.
+        // Comme dans RemplirZone (TP2), une file permet de parcourir les voisins.
+        // On part des bords pour préserver les zones fermées à l’intérieur du dessin.
         for (int x = 0; x < largeur; x++) {
-            fin = ajouterFond(x, pixels, visites, file, fin, schema.couleurFond());
-            fin = ajouterFond((hauteur - 1) * largeur + x, pixels, visites, file, fin, schema.couleurFond());
+            ajouterFond(image, file, x, 0, fond);
+            ajouterFond(image, file, x, hauteur - 1, fond);
         }
         for (int y = 0; y < hauteur; y++) {
-            fin = ajouterFond(y * largeur, pixels, visites, file, fin, schema.couleurFond());
-            fin = ajouterFond(y * largeur + largeur - 1, pixels, visites, file, fin, schema.couleurFond());
+            ajouterFond(image, file, 0, y, fond);
+            ajouterFond(image, file, largeur - 1, y, fond);
         }
-        for (int debut = 0; debut < fin; debut++) {
-            int index = file[debut];
-            int x = index % largeur;
-            int y = index / largeur;
-            if (x > 0) {
-                fin = ajouterFond(index - 1, pixels, visites, file, fin, schema.couleurFond());
-            }
-            if (x + 1 < largeur) {
-                fin = ajouterFond(index + 1, pixels, visites, file, fin, schema.couleurFond());
-            }
-            if (y > 0) {
-                fin = ajouterFond(index - largeur, pixels, visites, file, fin, schema.couleurFond());
-            }
-            if (y + 1 < hauteur) {
-                fin = ajouterFond(index + largeur, pixels, visites, file, fin, schema.couleurFond());
-            }
-            pixels[index] &= 0x00ffffff;
+
+        while (!file.isEmpty()) {
+            Point pixel = file.poll();
+            ajouterFond(image, file, pixel.x, pixel.y - 1, fond);
+            ajouterFond(image, file, pixel.x - 1, pixel.y, fond);
+            ajouterFond(image, file, pixel.x, pixel.y + 1, fond);
+            ajouterFond(image, file, pixel.x + 1, pixel.y, fond);
         }
-        image.setRGB(0, 0, largeur, hauteur, pixels, 0, largeur);
     }
 
-    private int ajouterFond(int index, int[] pixels, boolean[] visites, int[] file, int fin, int fond) {
-        if (!visites[index] && estFond(pixels[index], fond)) {
-            visites[index] = true;
-            file[fin++] = index;
+    private void ajouterFond(BufferedImage image, Queue<Point> file, int x, int y, int fond) {
+        if (x < 0 || x >= image.getWidth() || y < 0 || y >= image.getHeight()) {
+            return;
         }
-        return fin;
+        int pixel = image.getRGB(x, y);
+        if (estFond(pixel, fond)) {
+            // On enlève l’alpha dès l’ajout pour ne pas visiter deux fois ce pixel.
+            image.setRGB(x, y, pixel & 0x00ffffff);
+            file.add(new Point(x, y));
+        }
     }
 
     private boolean estFond(int pixel, int fond) {

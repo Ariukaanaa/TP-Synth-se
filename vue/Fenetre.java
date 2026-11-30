@@ -14,7 +14,7 @@ public class Fenetre extends JFrame {
 
         Controller controleur = new Controller();
         PanneauResultats panneauResultats = new PanneauResultats(controleur);
-        PanneauSource panneauSource = new PanneauSource(controleur, panneauResultats::ajouterSchema);
+        PanneauSource panneauSource = new PanneauSource(controleur, panneauResultats);
 
         setJMenuBar(panneauSource.creerBarreMenus());
 

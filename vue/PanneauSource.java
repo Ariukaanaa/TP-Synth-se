@@ -5,7 +5,6 @@ import java.awt.FlowLayout;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
-import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -23,16 +22,16 @@ import controlleur.Controller;
 
 class PanneauSource extends JPanel {
     private final Controller controleur;
-    private final Consumer<BufferedImage> schemaDecoupe;
+    private final PanneauResultats panneauResultats;
     private final JFileChooser selecteur = new JFileChooser();
     private final ZoneImage zoneImage = new ZoneImage(this::actualiserCommandes);
     private final JLabel nomFichier = new JLabel("Aucune image ouverte");
     private final JButton decouper = new JButton("Découper");
 
-    PanneauSource(Controller controleur, Consumer<BufferedImage> schemaDecoupe) {
+    PanneauSource(Controller controleur, PanneauResultats panneauResultats) {
         super(new BorderLayout());
         this.controleur = controleur;
-        this.schemaDecoupe = schemaDecoupe;
+        this.panneauResultats = panneauResultats;
         setBorder(BorderFactory.createTitledBorder("Image source"));
 
         selecteur.setFileFilter(new FileNameExtensionFilter("Images PNG ou JPEG", "png", "jpg", "jpeg"));
@@ -81,14 +80,15 @@ class PanneauSource extends JPanel {
 
     private void decouper() {
         try {
-            schemaDecoupe.accept(controleur.decouper(zoneImage.selection));
+            BufferedImage image = controleur.decouper(zoneImage.getSelection());
+            panneauResultats.ajouterSchema(image);
         } catch (IllegalArgumentException e) {
             afficherErreur("Découpage impossible", e);
         }
     }
 
     private void actualiserCommandes() {
-        decouper.setEnabled(zoneImage.selection != null);
+        decouper.setEnabled(zoneImage.getSelection() != null);
     }
 
     private void afficherErreur(String titre, Exception erreur) {

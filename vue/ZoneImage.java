@@ -15,42 +15,54 @@ import javax.swing.SwingUtilities;
 class ZoneImage extends JPanel {
     private BufferedImage image;
     private Point depart;
-    Rectangle selection;
+    private Rectangle selection;
+    private final Runnable selectionModifiee;
 
     ZoneImage(Runnable selectionModifiee) {
+        this.selectionModifiee = selectionModifiee;
         setAutoscrolls(true);
-        MouseAdapter souris = new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent evenement) {
-                if (SwingUtilities.isLeftMouseButton(evenement) && image != null
-                        && evenement.getX() >= 0 && evenement.getX() < image.getWidth()
-                        && evenement.getY() >= 0 && evenement.getY() < image.getHeight()) {
-                    depart = evenement.getPoint();
-                    selection = null;
-                    selectionModifiee.run();
-                    repaint();
-                }
-            }
-
-            @Override
-            public void mouseDragged(MouseEvent evenement) {
-                if (depart != null) {
-                    actualiserSelection(evenement.getPoint());
-                    scrollRectToVisible(new Rectangle(positionDansImage(evenement.getPoint()), new Dimension(1, 1)));
-                }
-            }
-
-            @Override
-            public void mouseReleased(MouseEvent evenement) {
-                if (depart != null && SwingUtilities.isLeftMouseButton(evenement)) {
-                    actualiserSelection(evenement.getPoint());
-                    depart = null;
-                    selectionModifiee.run();
-                }
-            }
-        };
+        GestionSouris souris = new GestionSouris();
         addMouseListener(souris);
         addMouseMotionListener(souris);
+    }
+
+    Rectangle getSelection() {
+        if (selection == null) {
+            return null;
+        }
+        return new Rectangle(selection);
+    }
+
+    // Le TP1 regroupe les événements dans une classe GestionSouris.
+    private class GestionSouris extends MouseAdapter {
+        @Override
+        public void mousePressed(MouseEvent evenement) {
+            if (SwingUtilities.isLeftMouseButton(evenement) && image != null
+                    && evenement.getX() >= 0 && evenement.getX() < image.getWidth()
+                    && evenement.getY() >= 0 && evenement.getY() < image.getHeight()) {
+                depart = evenement.getPoint();
+                selection = null;
+                selectionModifiee.run();
+                repaint();
+            }
+        }
+
+        @Override
+        public void mouseDragged(MouseEvent evenement) {
+            if (depart != null) {
+                actualiserSelection(evenement.getPoint());
+                scrollRectToVisible(new Rectangle(positionDansImage(evenement.getPoint()), new Dimension(1, 1)));
+            }
+        }
+
+        @Override
+        public void mouseReleased(MouseEvent evenement) {
+            if (depart != null && SwingUtilities.isLeftMouseButton(evenement)) {
+                actualiserSelection(evenement.getPoint());
+                depart = null;
+                selectionModifiee.run();
+            }
+        }
     }
 
     void afficher(BufferedImage image) {
