@@ -7,7 +7,7 @@ echo "Compilation..."
 javac -d class @compile.list
 if [ $? -eq 0 ]; then
     echo "Exécution"
-    java ./vue/Fenetre.java
+    java -cp class controlleur.Controller
 else
     echo "Erreur de compilation"
     exit 1

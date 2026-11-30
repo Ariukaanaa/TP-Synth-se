@@ -8,13 +8,20 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.SwingUtilities;
+
 import metier.Extraction;
 import metier.Extraction.Schema;
+import vue.Fenetre;
 
 public class Controller {
     private final Extraction extraction = new Extraction(15);
     private final List<Schema> schemas = new ArrayList<>();
     private BufferedImage source;
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new Fenetre().setVisible(true));
+    }
 
     public BufferedImage ouvrirImage(File fichier) throws IOException {
         source = extraction.lireImage(fichier);

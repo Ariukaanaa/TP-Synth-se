@@ -11,7 +11,7 @@ javac -d class @compile.list
 if errorlevel 1 goto erreur_compilation
 
 echo Execution
-java -cp class vue.Fenetre
+java -cp class controlleur.Controller
 exit /b %errorlevel%
 
 :erreur_compilation

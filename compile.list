@@ -2,4 +2,10 @@
 
 ./vue/Fenetre.java
 
+./vue/ZoneImage.java
+
+./vue/PanneauSource.java
+
+./vue/PanneauResultats.java
+
 ./controlleur/Controller.java
