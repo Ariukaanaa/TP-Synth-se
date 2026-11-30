@@ -19,7 +19,6 @@ public class Controller
     private final Extraction extraction = new Extraction(5);
     private final List<Schema> schemas = new ArrayList<>();
     private BufferedImage source;
-    private Rectangle selection ; 
 
 
     public BufferedImage ouvrirImage(File fichier) throws IOException
