@@ -1,0 +1,19 @@
+@echo off
+cd /d "%~dp0"
+
+if not exist "class" (
+	mkdir "class"
+	echo Creation du dossier class
+)
+
+echo Compilation...
+javac -d class @compile.list
+if errorlevel 1 goto erreur_compilation
+
+echo Execution
+java -cp class vue.Fenetre
+exit /b %errorlevel%
+
+:erreur_compilation
+echo Erreur de compilation
+exit /b 1
