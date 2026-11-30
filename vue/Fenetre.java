@@ -3,7 +3,9 @@ package vue;
 import java.awt.Dimension;
 
 import javax.swing.JFrame;
+import javax.swing.JMenuBar;
 import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
 
 import controlleur.Controller;
 
@@ -15,15 +17,21 @@ public class Fenetre extends JFrame
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
         Controller controleur = new Controller();
-        PanneauResultats panneauResultats = new PanneauResultats(controleur);
+        PanneauCalque panneauCalque = new PanneauCalque();
+        PanneauResultats panneauResultats = new PanneauResultats(controleur, panneauCalque);
         PanneauSource panneauSource = new PanneauSource(controleur, panneauResultats);
 
-        setJMenuBar(panneauSource.creerBarreMenus());
+        JMenuBar barreMenus = panneauSource.creerBarreMenus();
+        setJMenuBar(barreMenus);
 
         JSplitPane contenu = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, panneauSource, panneauResultats);
         contenu.setResizeWeight(0.7);
-        contenu.setPreferredSize(new Dimension(1020, 620));
-        setContentPane(contenu);
+        JTabbedPane onglets = new JTabbedPane();
+        onglets.addTab("Découpage", contenu);
+        onglets.addTab("Calque", panneauCalque);
+        onglets.addChangeListener(evenement -> barreMenus.getMenu(0).setEnabled(onglets.getSelectedIndex() == 0));
+        onglets.setPreferredSize(new Dimension(1020, 620));
+        setContentPane(onglets);
         pack();
         contenu.setDividerLocation(0.7);
         setMinimumSize(new Dimension(640, 420));

@@ -7,7 +7,7 @@ if not exist "class" (
 )
 
 echo Compilation...
-javac -d class @compile.list
+javac -encoding UTF-8 -d class @compile.list
 if errorlevel 1 goto erreur_compilation
 
 echo Execution

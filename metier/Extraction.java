@@ -29,22 +29,22 @@ public class Extraction
         this.tolerance = tolerance;
     }
 
-    public BufferedImage lireImage(File fichier) throws IOException 
+    public static BufferedImage lireImage(File fichier) throws IOException
     {
-        String nom = fichier.getName().toLowerCase();
+        String nom = fichier.getName().toLowerCase(Locale.ROOT);
 
         if (!nom.endsWith(".png") &&
             !nom.endsWith(".jpg") &&
             !nom.endsWith(".jpeg"))
         {
-            throw new IOException("choisir le fichier PNG ou JPEG ");
+            throw new IOException("Choisis un fichier PNG ou JPEG.");
         }
 
         BufferedImage image = ImageIO.read(fichier);
 
         if (image == null) 
         {
-            throw new IOException("");
+            throw new IOException("Impossible de lire cette image.");
         }
 
         return image;
@@ -176,9 +176,14 @@ public class Extraction
 
     public Path enregistrer(BufferedImage image, Path dossier) throws IOException
     {
+        return enregistrerPngNumerote(image, dossier, "schema");
+    }
+
+    public static Path enregistrerPngNumerote(BufferedImage image, Path dossier, String prefixe) throws IOException
+    {
         for (int numero = 0; ; numero++)
         {
-            Path fichier = dossier.resolve(String.format(Locale.ROOT, "schema%03d.png", numero));
+            Path fichier = dossier.resolve(String.format(Locale.ROOT, "%s%03d.png", prefixe, numero));
             OutputStream sortie;
             try {
                 // CREATE_NEW réserve le nom sans écraser un fichier déjà présent.

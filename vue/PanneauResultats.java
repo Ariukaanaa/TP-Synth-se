@@ -14,6 +14,7 @@ import controlleur.Controller;
 class PanneauResultats extends JPanel
 {
     private final Controller controleur;
+    private final PanneauCalque panneauCalque;
     private final DefaultListModel<ImageIcon> miniatures;
     private final JList<ImageIcon> listeImages;
     private final JButton enleverFond;
@@ -22,10 +23,11 @@ class PanneauResultats extends JPanel
     private final JTextField largeur;
     private final JTextField hauteur;
 
-    PanneauResultats(Controller controleur)
+    PanneauResultats(Controller controleur, PanneauCalque panneauCalque)
     {
         super(new BorderLayout());
         this.controleur = controleur;
+        this.panneauCalque = panneauCalque;
         this.miniatures = new DefaultListModel<>();
         this.listeImages = new JList<>(miniatures);
         this.enleverFond = new JButton("Enlever le fond");
@@ -104,9 +106,10 @@ class PanneauResultats extends JPanel
         int index = miniatures.size() - 1;
         listeImages.setSelectedIndex(index);
         listeImages.ensureIndexIsVisible(index);
+        panneauCalque.ajouterImage("Schéma " + (index + 1), image);
     }
 
-    private ImageIcon creerMiniature(BufferedImage image)
+    static ImageIcon creerMiniature(BufferedImage image)
     {
         double echelle = Math.min(1, Math.min(112.0 / image.getWidth(), 78.0 / image.getHeight()));
         int largeurMiniature = Math.max(1, (int) Math.round(image.getWidth() * echelle));
@@ -117,7 +120,9 @@ class PanneauResultats extends JPanel
     private void enleverFond()
     {
         int index = listeImages.getSelectedIndex();
-        miniatures.set(index, creerMiniature(controleur.enleverFond(index)));
+        BufferedImage image = controleur.enleverFond(index);
+        miniatures.set(index, creerMiniature(image));
+        panneauCalque.actualiserImage(image);
     }
 
     private void afficherDimensions()

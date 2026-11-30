@@ -23,7 +23,7 @@ public class Controller
 
     public BufferedImage ouvrirImage(File fichier) throws IOException
     {
-        source = extraction.lireImage(fichier);
+        source = Extraction.lireImage(fichier);
         return source;
     }
 

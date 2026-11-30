@@ -9,3 +9,8 @@
 ./vue/PanneauResultats.java
 
 ./controlleur/Controller.java
+
+./metier/Schema.java
+./metier/Calque.java
+./vue/PanneauCalque.java
+./vue/ZoneDessin.java

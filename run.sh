@@ -4,7 +4,7 @@ if [ ! -d "./class" ]; then
     echo "Création du dossier class"
 fi
 echo "Compilation..."
-javac -d class @compile.list
+javac -encoding UTF-8 -d class @compile.list
 if [ $? -eq 0 ]; then
     echo "Exécution"
     java -cp class controlleur.Controller
