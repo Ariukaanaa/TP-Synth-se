@@ -1,59 +1,43 @@
 package vue;
 
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
-import java.awt.Image;
-import java.awt.image.BufferedImage;
+import java.awt.*;
+import java.awt.image.*;
+import java.awt.event.ActionEvent;
 import java.io.IOException;
 import java.nio.file.Path;
 
-import javax.swing.BorderFactory;
-import javax.swing.DefaultListCellRenderer;
-import javax.swing.DefaultListModel;
-import javax.swing.ImageIcon;
-import javax.swing.JButton;
-import javax.swing.JCheckBox;
-import javax.swing.JFileChooser;
-import javax.swing.JLabel;
-import javax.swing.JList;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextField;
-import javax.swing.ListSelectionModel;
+import javax.swing.*;
+import javax.swing.event.ListSelectionEvent;
 
 import controlleur.Controller;
 
-class PanneauResultats extends JPanel {
+class PanneauResultats extends JPanel
+{
     private final Controller controleur;
-    private final DefaultListModel<ImageIcon> miniatures = new DefaultListModel<>();
-    private final JList<ImageIcon> listeImages = new JList<>(miniatures);
-    private final JButton enleverFond = new JButton("Enlever le fond");
-    private final JButton enregistrer = new JButton("Enregistrer");
-    private final JCheckBox redimensionner = new JCheckBox("Redimensionner");
-    private final JTextField largeur = new JTextField(5);
-    private final JTextField hauteur = new JTextField(5);
+    private final DefaultListModel<ImageIcon> miniatures;
+    private final JList<ImageIcon> listeImages;
+    private final JButton enleverFond;
+    private final JButton enregistrer;
+    private final JCheckBox redimensionner;
+    private final JTextField largeur;
+    private final JTextField hauteur;
 
-    PanneauResultats(Controller controleur) {
+    PanneauResultats(Controller controleur)
+    {
         super(new BorderLayout());
         this.controleur = controleur;
+        this.miniatures = new DefaultListModel<>();
+        this.listeImages = new JList<>(miniatures);
+        this.enleverFond = new JButton("Enlever le fond");
+        this.enregistrer = new JButton("Enregistrer");
+        this.redimensionner = new JCheckBox("Redimensionner");
+        this.largeur = new JTextField(5);
+        this.hauteur = new JTextField(5);
         setBorder(BorderFactory.createTitledBorder("Schémas extraits"));
 
         listeImages.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        DefaultListCellRenderer rendu = new DefaultListCellRenderer();
-        listeImages.setCellRenderer((liste, miniature, index, selectionne, focus) -> {
-            JLabel etiquette = (JLabel) rendu.getListCellRendererComponent(
-                    liste, "Schéma " + (index + 1), index, selectionne, focus);
-            etiquette.setIcon(miniature);
-            etiquette.setIconTextGap(10);
-            etiquette.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-            return etiquette;
-        });
-        listeImages.addListSelectionListener(evenement -> {
-            if (!evenement.getValueIsAdjusting()) {
-                afficherDimensions();
-            }
-        });
+        listeImages.setCellRenderer(new RenduMiniature());
+        listeImages.addListSelectionListener(this::selectionModifiee);
         add(new JScrollPane(listeImages), BorderLayout.CENTER);
 
         JPanel commandes = new JPanel(new BorderLayout());
@@ -75,38 +59,69 @@ class PanneauResultats extends JPanel {
         commandes.add(actions, BorderLayout.SOUTH);
         add(commandes, BorderLayout.SOUTH);
 
-        redimensionner.addActionListener(evenement -> {
-            if (redimensionner.isSelected()) {
-                actualiserCommandes();
-            } else {
-                afficherDimensions();
-            }
-        });
-        enleverFond.addActionListener(evenement -> enleverFond());
-        enregistrer.addActionListener(evenement -> enregistrer());
+        redimensionner.addActionListener(this::redimensionnementModifie);
+        enleverFond.addActionListener(this::actionEnleverFond);
+        enregistrer.addActionListener(this::actionEnregistrer);
         actualiserCommandes();
     }
 
-    void ajouterSchema(BufferedImage image) {
+    private void selectionModifiee(ListSelectionEvent evenement)
+    {
+        if (!evenement.getValueIsAdjusting())
+            afficherDimensions();
+    }
+
+    private void redimensionnementModifie(ActionEvent evenement)
+    {
+        if (redimensionner.isSelected()) 
+            actualiserCommandes();
+        else
+            afficherDimensions();
+    }
+
+    private void actionEnleverFond(ActionEvent evenement) { enleverFond(); }
+
+    private void actionEnregistrer(ActionEvent evenement) { enregistrer(); }
+
+    private class RenduMiniature extends DefaultListCellRenderer
+    {
+        @Override
+        public Component getListCellRendererComponent(JList<?> liste, Object valeur, int index,
+                boolean selectionne, boolean focus)
+        {
+            JLabel etiquette = (JLabel) super.getListCellRendererComponent(
+                    liste, "Schéma " + (index + 1), index, selectionne, focus);
+            etiquette.setIcon((ImageIcon) valeur);
+            etiquette.setIconTextGap(10);
+            etiquette.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+            return etiquette;
+        }
+    }
+
+    void ajouterSchema(BufferedImage image)
+    {
         miniatures.addElement(creerMiniature(image));
         int index = miniatures.size() - 1;
         listeImages.setSelectedIndex(index);
         listeImages.ensureIndexIsVisible(index);
     }
 
-    private ImageIcon creerMiniature(BufferedImage image) {
+    private ImageIcon creerMiniature(BufferedImage image)
+    {
         double echelle = Math.min(1, Math.min(112.0 / image.getWidth(), 78.0 / image.getHeight()));
         int largeurMiniature = Math.max(1, (int) Math.round(image.getWidth() * echelle));
         int hauteurMiniature = Math.max(1, (int) Math.round(image.getHeight() * echelle));
         return new ImageIcon(image.getScaledInstance(largeurMiniature, hauteurMiniature, Image.SCALE_SMOOTH));
     }
 
-    private void enleverFond() {
+    private void enleverFond()
+    {
         int index = listeImages.getSelectedIndex();
         miniatures.set(index, creerMiniature(controleur.enleverFond(index)));
     }
 
-    private void afficherDimensions() {
+    private void afficherDimensions()
+    {
         int index = listeImages.getSelectedIndex();
         if (index >= 0) {
             BufferedImage image = controleur.imageExtraite(index);
@@ -119,7 +134,8 @@ class PanneauResultats extends JPanel {
         actualiserCommandes();
     }
 
-    private void actualiserCommandes() {
+    private void actualiserCommandes()
+    {
         boolean schemaSelectionne = listeImages.getSelectedIndex() >= 0;
         enleverFond.setEnabled(schemaSelectionne);
         enregistrer.setEnabled(schemaSelectionne);
@@ -128,13 +144,14 @@ class PanneauResultats extends JPanel {
         hauteur.setEnabled(schemaSelectionne && redimensionner.isSelected());
     }
 
-    private void enregistrer() {
+    private void enregistrer()
+    {
         JFileChooser destination = new JFileChooser();
         destination.setDialogTitle("Choisir un dossier de destination");
         destination.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        if (destination.showDialog(this, "Enregistrer ici") != JFileChooser.APPROVE_OPTION) {
+        if (destination.showDialog(this, "Enregistrer ici") 
+            != JFileChooser.APPROVE_OPTION )
             return;
-        }
 
         boolean redimensionnerImage = redimensionner.isSelected();
         try {
@@ -148,7 +165,8 @@ class PanneauResultats extends JPanel {
         }
     }
 
-    private void afficherErreur(String titre, Exception erreur) {
+    private void afficherErreur(String titre, Exception erreur)
+    {
         JOptionPane.showMessageDialog(this, erreur.getMessage(), titre, JOptionPane.ERROR_MESSAGE);
     }
 }

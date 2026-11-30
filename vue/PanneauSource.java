@@ -20,7 +20,8 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 
 import controlleur.Controller;
 
-class PanneauSource extends JPanel {
+class PanneauSource extends JPanel
+{
     private final Controller controleur;
     private final PanneauResultats panneauResultats;
     private final JFileChooser selecteur = new JFileChooser();
@@ -28,7 +29,8 @@ class PanneauSource extends JPanel {
     private final JLabel nomFichier = new JLabel("Aucune image ouverte");
     private final JButton decouper = new JButton("Découper");
 
-    PanneauSource(Controller controleur, PanneauResultats panneauResultats) {
+    PanneauSource(Controller controleur, PanneauResultats panneauResultats)
+    {
         super(new BorderLayout());
         this.controleur = controleur;
         this.panneauResultats = panneauResultats;
@@ -50,7 +52,8 @@ class PanneauSource extends JPanel {
         actualiserCommandes();
     }
 
-    JMenuBar creerBarreMenus() {
+    JMenuBar creerBarreMenus()
+    {
         JMenuBar barre = new JMenuBar();
         JMenu fichier = new JMenu("Fichier");
         JMenuItem ouvrir = new JMenuItem("Ouvrir une image…");
@@ -60,12 +63,12 @@ class PanneauSource extends JPanel {
         return barre;
     }
 
-    private void ouvrirImage() {
+    private void ouvrirImage()
+    {
         selecteur.setSelectedFile(null);
         selecteur.setCurrentDirectory(new File("images").getAbsoluteFile());
-        if (selecteur.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+        if (selecteur.showOpenDialog(this) != JFileChooser.APPROVE_OPTION)
             return;
-        }
 
         File fichier = selecteur.getSelectedFile();
         try {
@@ -78,7 +81,8 @@ class PanneauSource extends JPanel {
         }
     }
 
-    private void decouper() {
+    private void decouper()
+    {
         try {
             BufferedImage image = controleur.decouper(zoneImage.getSelection());
             panneauResultats.ajouterSchema(image);
@@ -87,11 +91,13 @@ class PanneauSource extends JPanel {
         }
     }
 
-    private void actualiserCommandes() {
+    private void actualiserCommandes()
+    {
         decouper.setEnabled(zoneImage.getSelection() != null);
     }
 
-    private void afficherErreur(String titre, Exception erreur) {
+    private void afficherErreur(String titre, Exception erreur)
+    {
         JOptionPane.showMessageDialog(this, erreur.getMessage(), titre, JOptionPane.ERROR_MESSAGE);
     }
 }

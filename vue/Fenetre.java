@@ -7,8 +7,10 @@ import javax.swing.JSplitPane;
 
 import controlleur.Controller;
 
-public class Fenetre extends JFrame {
-    public Fenetre() {
+public class Fenetre extends JFrame
+{
+    public Fenetre()
+    {
         super("Extraction d’images");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
@@ -18,8 +20,7 @@ public class Fenetre extends JFrame {
 
         setJMenuBar(panneauSource.creerBarreMenus());
 
-        JSplitPane contenu = new JSplitPane(
-                JSplitPane.HORIZONTAL_SPLIT, panneauSource, panneauResultats);
+        JSplitPane contenu = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, panneauSource, panneauResultats);
         contenu.setResizeWeight(0.7);
         contenu.setPreferredSize(new Dimension(1020, 620));
         setContentPane(contenu);

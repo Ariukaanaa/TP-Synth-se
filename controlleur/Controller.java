@@ -11,50 +11,52 @@ import java.util.List;
 import javax.swing.SwingUtilities;
 
 import metier.Extraction;
-import metier.Extraction.Schema;
+import metier.Schema;
 import vue.Fenetre;
 
-public class Controller {
-    private final Extraction extraction = new Extraction(15);
+public class Controller
+{
+    private final Extraction extraction = new Extraction(5);
     private final List<Schema> schemas = new ArrayList<>();
     private BufferedImage source;
+    private Rectangle selection ; 
 
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new Fenetre().setVisible(true));
-    }
 
-    public BufferedImage ouvrirImage(File fichier) throws IOException {
+    public BufferedImage ouvrirImage(File fichier) throws IOException
+    {
         source = extraction.lireImage(fichier);
         return source;
     }
 
-    public BufferedImage decouper(Rectangle selection) {
-        if (source == null || selection == null || selection.isEmpty()) {
+    public BufferedImage decouper(Rectangle selection)
+    {
+        if (source == null || selection == null || selection.isEmpty())
             throw new IllegalArgumentException("Trace un rectangle autour du schéma à découper.");
-        }
+        
         Schema schema = extraction.decouper(source, selection);
         schemas.add(schema);
-        return schema.getImage();
+        return schema.image();
     }
 
-    public BufferedImage imageExtraite(int index) {
-        return schemas.get(index).getImage();
-    }
+    public BufferedImage imageExtraite(int index) { return schemas.get(index).image(); }
 
-    public BufferedImage enleverFond(int index) {
+    public BufferedImage enleverFond(int index)
+    {
         Schema schema = schemas.get(index);
         extraction.enleverFond(schema);
-        return schema.getImage();
+        return schema.image();
     }
 
-    public Path enregistrer(int index, Path dossier, String largeur, String hauteur) throws IOException {
+    public Path enregistrer(int index, Path dossier, String largeur, String hauteur) throws IOException
+    {
         BufferedImage image = imageExtraite(index);
-        if (largeur != null && hauteur != null) {
+        if (largeur != null && hauteur != null)
+        {
             int pixelsX = lireDimension(largeur);
             int pixelsY = lireDimension(hauteur);
-            if ((long) pixelsX * pixelsY > Integer.MAX_VALUE - 8) {
+            if ((long) pixelsX * pixelsY > Integer.MAX_VALUE - 8)
                 throw new IllegalArgumentException("Les dimensions demandées sont trop grandes.");
-            }
+            
             try {
                 image = extraction.redimensionner(image, pixelsX, pixelsY);
             } catch (OutOfMemoryError e) {
@@ -64,7 +66,8 @@ public class Controller {
         return extraction.enregistrer(image, dossier);
     }
 
-    private int lireDimension(String texte) {
+    private int lireDimension(String texte)
+    {
         try {
             int valeur = Integer.parseInt(texte.strip());
             if (valeur > 0) {
@@ -74,5 +77,10 @@ public class Controller {
             // Un même message couvre les champs vides, non numériques et hors limites.
         }
         throw new IllegalArgumentException("La largeur et la hauteur doivent être des entiers strictement positifs.");
+    }
+
+    public static void main(String[] args)
+    {
+        SwingUtilities.invokeLater(() -> new Fenetre().setVisible(true));
     }
 }
