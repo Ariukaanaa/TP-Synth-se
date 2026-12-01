@@ -169,16 +169,6 @@ class PanneauCalque extends JPanel
         images.addElement(new ImageDisponible(nom, image));
     }
 
-    void actualiserImage(BufferedImage image)
-    {
-        for (int i = 0; i < images.size(); i++) {
-            ImageDisponible entree = images.get(i);
-            if (entree.image == image)
-                images.set(i, new ImageDisponible(entree.nom, image));
-        }
-        zoneDessin.repaint();
-    }
-
     private void importerImages()
     {
         JFileChooser selecteur = new JFileChooser(new File("images"));

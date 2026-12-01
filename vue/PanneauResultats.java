@@ -17,7 +17,6 @@ class PanneauResultats extends JPanel
     private final PanneauCalque panneauCalque;
     private final DefaultListModel<ImageIcon> miniatures;
     private final JList<ImageIcon> listeImages;
-    private final JButton enleverFond;
     private final JButton enregistrer;
     private final JCheckBox redimensionner;
     private final JTextField largeur;
@@ -30,7 +29,6 @@ class PanneauResultats extends JPanel
         this.panneauCalque = panneauCalque;
         this.miniatures = new DefaultListModel<>();
         this.listeImages = new JList<>(miniatures);
-        this.enleverFond = new JButton("Enlever le fond");
         this.enregistrer = new JButton("Enregistrer");
         this.redimensionner = new JCheckBox("Redimensionner");
         this.largeur = new JTextField(5);
@@ -54,7 +52,6 @@ class PanneauResultats extends JPanel
         dimensions.add(hauteur);
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        actions.add(enleverFond);
         actions.add(enregistrer);
         commandes.add(redimensionner, BorderLayout.NORTH);
         commandes.add(dimensions, BorderLayout.CENTER);
@@ -62,7 +59,6 @@ class PanneauResultats extends JPanel
         add(commandes, BorderLayout.SOUTH);
 
         redimensionner.addActionListener(this::redimensionnementModifie);
-        enleverFond.addActionListener(this::actionEnleverFond);
         enregistrer.addActionListener(this::actionEnregistrer);
         actualiserCommandes();
     }
@@ -80,8 +76,6 @@ class PanneauResultats extends JPanel
         else
             afficherDimensions();
     }
-
-    private void actionEnleverFond(ActionEvent evenement) { enleverFond(); }
 
     private void actionEnregistrer(ActionEvent evenement) { enregistrer(); }
 
@@ -117,14 +111,6 @@ class PanneauResultats extends JPanel
         return new ImageIcon(image.getScaledInstance(largeurMiniature, hauteurMiniature, Image.SCALE_SMOOTH));
     }
 
-    private void enleverFond()
-    {
-        int index = listeImages.getSelectedIndex();
-        BufferedImage image = controleur.enleverFond(index);
-        miniatures.set(index, creerMiniature(image));
-        panneauCalque.actualiserImage(image);
-    }
-
     private void afficherDimensions()
     {
         int index = listeImages.getSelectedIndex();
@@ -142,7 +128,6 @@ class PanneauResultats extends JPanel
     private void actualiserCommandes()
     {
         boolean schemaSelectionne = listeImages.getSelectedIndex() >= 0;
-        enleverFond.setEnabled(schemaSelectionne);
         enregistrer.setEnabled(schemaSelectionne);
         redimensionner.setEnabled(schemaSelectionne);
         largeur.setEnabled(schemaSelectionne && redimensionner.isSelected());

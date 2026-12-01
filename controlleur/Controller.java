@@ -11,13 +11,12 @@ import java.util.List;
 import javax.swing.SwingUtilities;
 
 import metier.Extraction;
-import metier.Schema;
 import vue.Fenetre;
 
 public class Controller
 {
     private final Extraction extraction = new Extraction(5);
-    private final List<Schema> schemas = new ArrayList<>();
+    private final List<BufferedImage> schemas = new ArrayList<>();
     private BufferedImage source;
 
 
@@ -32,19 +31,12 @@ public class Controller
         if (source == null || selection == null || selection.isEmpty())
             throw new IllegalArgumentException("Trace un rectangle autour du schéma à découper.");
         
-        Schema schema = extraction.decouper(source, selection);
+        BufferedImage schema = extraction.decouper(source, selection);
         schemas.add(schema);
-        return schema.image();
+        return schema;
     }
 
-    public BufferedImage imageExtraite(int index) { return schemas.get(index).image(); }
-
-    public BufferedImage enleverFond(int index)
-    {
-        Schema schema = schemas.get(index);
-        extraction.enleverFond(schema);
-        return schema.image();
-    }
+    public BufferedImage imageExtraite(int index) { return schemas.get(index); }
 
     public Path enregistrer(int index, Path dossier, String largeur, String hauteur) throws IOException
     {

@@ -1,9 +1,7 @@
 package metier;
 
-import java.awt.Graphics2D;
-import java.awt.Point;
+import java.awt.Color;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -12,10 +10,7 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.awt.Color;
-import java.util.LinkedList;
 import java.util.Locale;
-import java.util.Queue;
 
 import javax.imageio.ImageIO;
 
@@ -50,7 +45,7 @@ public class Extraction
         return image;
     }
 
-    public Schema decouper(BufferedImage source, Rectangle selection) 
+    public BufferedImage decouper(BufferedImage source, Rectangle selection)
     {
         Rectangle limites = new Rectangle(0, 0, source.getWidth(), source.getHeight());
         if (!limites.contains(selection)) {
@@ -58,6 +53,11 @@ public class Extraction
         }
 
         int couleurFond = source.getRGB(selection.x, selection.y);
+        if (!bordUniforme(source, selection, couleurFond)) {
+            throw new IllegalArgumentException(
+                    "Les quatre côtés doivent être de la même couleur. Laisse une marge de fond autour du schéma.");
+        }
+
         int finX = selection.x + selection.width;
         int finY = selection.y + selection.height;
         int minX = finX;
@@ -93,58 +93,29 @@ public class Extraction
                 copie.setRGB(x, y, source.getRGB(minX + x, minY + y));
             
         }
-        return new Schema(copie, couleurFond);
+        return copie;
     }
 
-    public void enleverFond(Schema schema)
+    private boolean bordUniforme(BufferedImage source, Rectangle selection, int couleurFond)
     {
-        BufferedImage image = schema.image();
-        int fond = schema.couleur();
-        if ((fond >>> 24) == 0)
-        {
-            // Les pixels qui correspondent à ce fond sont déjà transparents.
-            return;
-        }
+        int gauche = selection.x;
+        int droite = gauche + selection.width - 1;
+        int haut = selection.y;
+        int bas = haut + selection.height - 1;
 
-        int largeur = image.getWidth();
-        int hauteur = image.getHeight();
-        Queue<Point> file = new LinkedList<Point>();
-
-        // Comme dans RemplirZone (TP2), une file permet de parcourir les voisins.
-        // On part des bords pour préserver les zones fermées à l’intérieur du dessin.
-        for (int x = 0; x < largeur; x++)
-        {
-            ajouterFond(image, file, x, 0, fond);
-            ajouterFond(image, file, x, hauteur - 1, fond);
+        for (int x = gauche; x <= droite; x++) {
+            if (!estFond(source.getRGB(x, haut), couleurFond)
+                    || !estFond(source.getRGB(x, bas), couleurFond)) {
+                return false;
+            }
         }
-        for (int y = 0; y < hauteur; y++)
-        {
-            ajouterFond(image, file, 0, y, fond);
-            ajouterFond(image, file, largeur - 1, y, fond);
+        for (int y = haut + 1; y < bas; y++) {
+            if (!estFond(source.getRGB(gauche, y), couleurFond)
+                    || !estFond(source.getRGB(droite, y), couleurFond)) {
+                return false;
+            }
         }
-
-        while (!file.isEmpty())
-        {
-            Point pixel = file.poll();
-            ajouterFond(image, file, pixel.x, pixel.y - 1, fond);
-            ajouterFond(image, file, pixel.x - 1, pixel.y, fond);
-            ajouterFond(image, file, pixel.x, pixel.y + 1, fond);
-            ajouterFond(image, file, pixel.x + 1, pixel.y, fond);
-        }
-    }
-
-    private void ajouterFond(BufferedImage image, Queue<Point> file, int x, int y, int fond)
-    {
-        if (x < 0 || x >= image.getWidth() || y < 0 || y >= image.getHeight())
-            return;
-        
-        int pixel = image.getRGB(x, y);
-        if (estFond(pixel, fond))
-        {
-            // On enlève l’alpha dès l’ajout pour ne pas visiter deux fois ce pixel.
-            image.setRGB(x, y, pixel & 0x00ffffff);
-            file.add(new Point(x, y));
-        }
+        return true;
     }
 
     private int ecart(int a, int b) {
@@ -160,7 +131,7 @@ public class Extraction
             && ecart(c1.getBlue(), c2.getBlue()) <= tolerance;
     }
 
-        public BufferedImage redimensionner(BufferedImage image, int largeur, int hauteur)
+    public BufferedImage redimensionner(BufferedImage image, int largeur, int hauteur)
     {
         BufferedImage resultat = new BufferedImage(largeur, hauteur, BufferedImage.TYPE_INT_ARGB);
 

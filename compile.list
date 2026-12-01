@@ -10,7 +10,6 @@
 
 ./controlleur/Controller.java
 
-./metier/Schema.java
 ./metier/Calque.java
 ./metier/GestionCalques.java
 ./vue/PanneauCalque.java
