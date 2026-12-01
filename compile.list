@@ -14,3 +14,4 @@
 ./metier/GestionCalques.java
 ./vue/PanneauCalque.java
 ./vue/ZoneDessin.java
+./vue/OngletsCalques.java

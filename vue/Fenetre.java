@@ -28,7 +28,7 @@ public class Fenetre extends JFrame
         contenu.setResizeWeight(0.7);
         JTabbedPane onglets = new JTabbedPane();
         onglets.addTab("Découpage", contenu);
-        onglets.addTab("Calque", panneauCalque);
+        onglets.addTab("Calque", new OngletsCalques(panneauCalque));
         onglets.addChangeListener(evenement -> barreMenus.getMenu(0).setEnabled(onglets.getSelectedIndex() == 0));
         onglets.setPreferredSize(new Dimension(1020, 620));
         setContentPane(onglets);
