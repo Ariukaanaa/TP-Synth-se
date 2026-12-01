@@ -12,7 +12,7 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-
+import java.awt.Color;
 import java.util.LinkedList;
 import java.util.Locale;
 import java.util.Queue;
@@ -87,7 +87,6 @@ public class Extraction
         int largeur = maxX - minX + 1;
         int hauteur = maxY - minY + 1;
         BufferedImage copie = new BufferedImage(largeur, hauteur, BufferedImage.TYPE_INT_ARGB);
-        // Copie de la zone pixel par pixel
         for (int y = 0; y < hauteur; y++)
         {
             for (int x = 0; x < largeur; x++) 
@@ -148,29 +147,71 @@ public class Extraction
         }
     }
 
-    private boolean estFond(int pixel, int fond)
-    {
-        // Les pixels transparents d’un PNG peuvent contenir des valeurs RGB invisibles.
-        if ((pixel >>> 24) == 0 || (fond >>> 24) == 0) 
-            return (pixel >>> 24) == (fond >>> 24);
-        
-        return ecart(pixel, fond, 16) <= tolerance
-                && ecart(pixel, fond, 8) <= tolerance
-                && ecart(pixel, fond, 0) <= tolerance;
+    private int ecart(int a, int b) {
+        return Math.abs(a - b);
     }
 
-    private int ecart(int pixel, int fond, int decalage)
-    {
-        return Math.abs(((pixel >> decalage) & 255) - ((fond >> decalage) & 255));
+    private boolean estFond(int pixel, int fond) {
+        Color c1 = new Color(pixel, true);
+        Color c2 = new Color(fond, true);
+
+        return ecart(c1.getRed(), c2.getRed()) <= tolerance
+            && ecart(c1.getGreen(), c2.getGreen()) <= tolerance
+            && ecart(c1.getBlue(), c2.getBlue()) <= tolerance;
     }
 
-    public BufferedImage redimensionner(BufferedImage image, int largeur, int hauteur)
+        public BufferedImage redimensionner(BufferedImage image, int largeur, int hauteur)
     {
         BufferedImage resultat = new BufferedImage(largeur, hauteur, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D dessin = resultat.createGraphics();
-        dessin.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        dessin.drawImage(image, 0, 0, largeur, hauteur, null);
-        dessin.dispose();
+
+        double ratioX = (double) image.getWidth() / largeur;
+        double ratioY = (double) image.getHeight() / hauteur;
+
+        for (int y = 0; y < hauteur; y++)
+        {
+            for (int x = 0; x < largeur; x++)
+            {
+                int debutX = (int) (x * ratioX);
+                int finX   = (int) ((x + 1) * ratioX);
+
+                int debutY = (int) (y * ratioY);
+                int finY   = (int) ((y + 1) * ratioY);
+
+                if (finX <= debutX) finX = debutX + 1;
+                if (finY <= debutY) finY = debutY + 1;
+
+                int r = 0;
+                int g = 0;
+                int b = 0;
+                int a = 0;
+                int nbPixels = 0;
+
+                for (int yy = debutY; yy < finY; yy++)
+                {
+                    for (int xx = debutX; xx < finX; xx++)
+                    {
+                        int rgb = image.getRGB(xx, yy);
+
+                        a += (rgb >> 24) & 255;
+                        r += (rgb >> 16) & 255;
+                        g += (rgb >> 8) & 255;
+                        b += rgb & 255;
+
+                        nbPixels++;
+                    }
+                }
+
+                a /= nbPixels;
+                r /= nbPixels;
+                g /= nbPixels;
+                b /= nbPixels;
+
+                int rgb = (a << 24) | (r << 16) | (g << 8) | b;
+
+                resultat.setRGB(x, y, rgb);
+            }
+        }
+
         return resultat;
     }
 
@@ -179,32 +220,38 @@ public class Extraction
         return enregistrerPngNumerote(image, dossier, "schema");
     }
 
-    public static Path enregistrerPngNumerote(BufferedImage image, Path dossier, String prefixe) throws IOException
-    {
-        for (int numero = 0; ; numero++)
-        {
-            Path fichier = dossier.resolve(String.format(Locale.ROOT, "%s%03d.png", prefixe, numero));
+    public static Path enregistrerPngNumerote(BufferedImage image, Path dossier, String prefixe) throws IOException {
+        int numero = 0;
+
+        while (true) {
+            Path fichier = dossier.resolve(
+                String.format(Locale.ROOT, "%s%03d.png", prefixe, numero)
+            );
+
             OutputStream sortie;
             try {
-                // CREATE_NEW réserve le nom sans écraser un fichier déjà présent.
-                sortie = Files.newOutputStream(fichier, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+                sortie = Files.newOutputStream(
+                    fichier,
+                    StandardOpenOption.CREATE_NEW,
+                    StandardOpenOption.WRITE
+                );
             } catch (FileAlreadyExistsException e) {
+                numero++;      // icii on augmente le numero 
                 continue;
             }
 
             try (sortie) {
                 if (!ImageIO.write(image, "PNG", sortie))
                     throw new IOException("L’encodeur PNG est indisponible.");
-            } catch (IOException | RuntimeException e)
-            {
+            } catch (IOException | RuntimeException e) {
                 try {
                     Files.deleteIfExists(fichier);
-                } catch (IOException nettoyage)
-                {
+                } catch (IOException nettoyage) {
                     e.addSuppressed(nettoyage);
                 }
                 throw e;
             }
+
             return fichier;
         }
     }

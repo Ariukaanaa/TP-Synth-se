@@ -80,6 +80,7 @@ public class Controller
 
     public static void main(String[] args)
     {
-        SwingUtilities.invokeLater(() -> new Fenetre().setVisible(true));
+        Fenetre fenetre = new Fenetre();
+        fenetre.setVisible(true);
     }
 }

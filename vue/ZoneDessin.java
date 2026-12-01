@@ -20,6 +20,7 @@ import javax.swing.ListModel;
 import javax.swing.SwingUtilities;
 
 import metier.Calque;
+import metier.GestionCalques;
 
 class ZoneDessin extends JPanel
 {
@@ -30,8 +31,7 @@ class ZoneDessin extends JPanel
     private boolean modeDeplacement;
     private Point dernierPoint;
     private Point apercu;
-    private Calque calqueSelectionne;
-    private Point decalageSouris;
+    private GestionCalques gestionCalques;
 
     ZoneDessin(ListModel<Calque> calques, Runnable traitsModifies)
     {
@@ -45,18 +45,18 @@ class ZoneDessin extends JPanel
         GestionSouris souris = new GestionSouris();
         addMouseListener(souris);
         addMouseMotionListener(souris);
+        this.gestionCalques = new GestionCalques(calques);
     }
 
     void selectionnerCalque(Calque calque)
     {
-        calqueSelectionne = calque;
-        decalageSouris = null;
+        gestionCalques.selectionner(calque);
     }
 
     void setModeDeplacement(boolean actif)
     {
         modeDeplacement = actif;
-        decalageSouris = null;
+        gestionCalques.terminerDeplacement();
         terminerTrace();
     }
 
@@ -168,9 +168,9 @@ class ZoneDessin extends JPanel
         public void mousePressed(MouseEvent evenement)
         {
             requestFocusInWindow();
-            if (modeDeplacement && calqueSelectionne != null && SwingUtilities.isLeftMouseButton(evenement)) {
-                decalageSouris = new Point(evenement.getX() - calqueSelectionne.getX(),
-                        evenement.getY() - calqueSelectionne.getY());
+            if (modeDeplacement && SwingUtilities.isLeftMouseButton(evenement))
+            {
+                gestionCalques.commencerDeplacement(evenement.getPoint());
             }
         }
 
@@ -178,7 +178,7 @@ class ZoneDessin extends JPanel
         public void mouseReleased(MouseEvent evenement)
         {
             if (SwingUtilities.isLeftMouseButton(evenement))
-                decalageSouris = null;
+                gestionCalques.terminerDeplacement();
         }
 
         @Override
@@ -209,11 +209,12 @@ class ZoneDessin extends JPanel
         @Override
         public void mouseDragged(MouseEvent evenement)
         {
-            if (decalageSouris != null) {
-                int x = Math.max(0, evenement.getX() - decalageSouris.x);
-                int y = Math.max(0, evenement.getY() - decalageSouris.y);
-                calqueSelectionne.placer(x, y);
-                afficherCalque(calqueSelectionne);
+            if (gestionCalques.peutDeplacer())
+            {
+                gestionCalques.deplacer(evenement.getPoint());
+
+                afficherCalque(gestionCalques.getSelection());
+
                 scrollRectToVisible(new Rectangle(evenement.getX(), evenement.getY(), 1, 1));
             }
         }
