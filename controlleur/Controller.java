@@ -15,7 +15,7 @@ import vue.Fenetre;
 
 public class Controller
 {
-    private final Extraction extraction = new Extraction(5);
+    private final Extraction extraction = new Extraction(40);
     private final List<BufferedImage> schemas = new ArrayList<>();
     private BufferedImage source;
 

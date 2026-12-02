@@ -11,7 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Locale;
-
+import java.util.Queue;
+import java.awt.Point;
+import java.util.LinkedList;
 import javax.imageio.ImageIO;
 
 
@@ -93,7 +95,66 @@ public class Extraction
                 copie.setRGB(x, y, source.getRGB(minX + x, minY + y));
             
         }
-        return copie;
+
+        supprimerFondExterieur(copie, couleurFond);
+        
+        return copie ; 
+    }
+
+    private void supprimerFondExterieur(BufferedImage image, int couleurFond)
+    {
+        int largeur = image.getWidth();
+        int hauteur = image.getHeight();
+
+        boolean[][] visite = new boolean[largeur][hauteur];
+        Queue<Point> file = new LinkedList<>();
+
+        // Ajouter les pixels du bord
+        for (int x = 0; x < largeur; x++)
+        {
+            ajouter(image, x, 0, couleurFond, visite, file);
+            ajouter(image, x, hauteur - 1, couleurFond, visite, file);
+        }
+
+        for (int y = 0; y < hauteur; y++)
+        {
+            ajouter(image, 0, y, couleurFond, visite, file);
+            ajouter(image, largeur - 1, y, couleurFond, visite, file);
+        }
+
+        while (!file.isEmpty())
+        {
+            Point p = file.poll();
+
+            image.setRGB(p.x, p.y, 0x00000000);
+
+            ajouter(image, p.x - 1, p.y, couleurFond, visite, file);
+            ajouter(image, p.x + 1, p.y, couleurFond, visite, file);
+            ajouter(image, p.x, p.y - 1, couleurFond, visite, file);
+            ajouter(image, p.x, p.y + 1, couleurFond, visite, file);
+        }
+    }
+    
+    private void ajouter(BufferedImage image,
+                        int x,
+                        int y,
+                        int couleurFond,
+                        boolean[][] visite,
+                        Queue<Point> file)
+    {
+        if (x < 0 || y < 0 ||
+            x >= image.getWidth() ||
+            y >= image.getHeight())
+            return;
+
+        if (visite[x][y])
+            return;
+
+        if (!estFond(image.getRGB(x, y), couleurFond))
+            return;
+
+        visite[x][y] = true;
+        file.add(new Point(x, y));
     }
 
     private boolean bordUniforme(BufferedImage source, Rectangle selection, int couleurFond)
