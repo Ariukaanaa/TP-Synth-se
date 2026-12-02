@@ -9,15 +9,16 @@ import javax.swing.JTabbedPane;
 
 import controlleur.Controller;
 
+/** Fenêtre principale chargée uniquement d'assembler les vues Swing. */
 public class Fenetre extends JFrame
 {
-    public Fenetre()
+    /** Assemble les panneaux autour du contrôleur injecté par le point d'entrée. */
+    public Fenetre(Controller controleur)
     {
         super("Extraction d’images");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-        Controller controleur = new Controller();
-        PanneauCalque panneauCalque = new PanneauCalque();
+        PanneauCalque panneauCalque = new PanneauCalque(controleur);
         PanneauResultats panneauResultats = new PanneauResultats(controleur, panneauCalque);
         PanneauSource panneauSource = new PanneauSource(controleur, panneauResultats);
 

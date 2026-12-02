@@ -5,6 +5,7 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
@@ -12,11 +13,17 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 import java.util.Queue;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.awt.Point;
 import java.util.LinkedList;
 import javax.imageio.ImageIO;
 
 
+/**
+ * Service métier responsable de la lecture, du découpage, du
+ * redimensionnement et de l'enregistrement des images.
+ */
 public class Extraction
 {
     private final int tolerance;
@@ -26,18 +33,22 @@ public class Extraction
         this.tolerance = tolerance;
     }
 
+    /** Lit un fichier PNG, JPEG ou CALQUE et vérifie que son contenu est décodable. */
     public static BufferedImage lireImage(File fichier) throws IOException
     {
         String nom = fichier.getName().toLowerCase(Locale.ROOT);
 
         if (!nom.endsWith(".png") &&
             !nom.endsWith(".jpg") &&
-            !nom.endsWith(".jpeg"))
+            !nom.endsWith(".jpeg") &&
+            !nom.endsWith(".calque"))
         {
-            throw new IOException("Choisis un fichier PNG ou JPEG.");
+            throw new IOException("Choisis un fichier PNG, JPEG ou CALQUE.");
         }
 
         BufferedImage image = ImageIO.read(fichier);
+        if (image == null && nom.endsWith(".calque"))
+            image = lireApercuCalque(fichier);
 
         if (image == null) 
         {
@@ -47,6 +58,20 @@ public class Extraction
         return image;
     }
 
+    /** Lit l'aperçu composite contenu dans une archive CALQUE multi-calques. */
+    private static BufferedImage lireApercuCalque(File fichier) throws IOException
+    {
+        try (ZipFile archive = new ZipFile(fichier)) {
+            ZipEntry entree = archive.getEntry("apercu.png");
+            if (entree == null)
+                throw new IOException("Le fichier CALQUE ne contient pas d'aperçu.");
+            try (InputStream contenu = archive.getInputStream(entree)) {
+                return ImageIO.read(contenu);
+            }
+        }
+    }
+
+    /** Découpe le contenu utile et rend transparent le fond relié au bord. */
     public BufferedImage decouper(BufferedImage source, Rectangle selection)
     {
         Rectangle limites = new Rectangle(0, 0, source.getWidth(), source.getHeight());
@@ -192,6 +217,7 @@ public class Extraction
             && ecart(c1.getBlue(), c2.getBlue()) <= tolerance;
     }
 
+    /** Redimensionne une image par moyenne des pixels de chaque zone source. */
     public BufferedImage redimensionner(BufferedImage image, int largeur, int hauteur)
     {
         BufferedImage resultat = new BufferedImage(largeur, hauteur, BufferedImage.TYPE_INT_ARGB);
@@ -247,17 +273,24 @@ public class Extraction
         return resultat;
     }
 
+    /** Enregistre une image extraite dans le prochain fichier schemaNNN.png libre. */
     public Path enregistrer(BufferedImage image, Path dossier) throws IOException
     {
         return enregistrerPngNumerote(image, dossier, "schema");
     }
 
+    /** Enregistre une image PNG numérotée sans écraser de fichier existant. */
     public static Path enregistrerPngNumerote(BufferedImage image, Path dossier, String prefixe) throws IOException {
+        return enregistrerImageNumerote(image, dossier, prefixe, "png");
+    }
+
+    private static Path enregistrerImageNumerote(BufferedImage image, Path dossier, String prefixe,
+            String extension) throws IOException {
         int numero = 0;
 
         while (true) {
             Path fichier = dossier.resolve(
-                String.format(Locale.ROOT, "%s%03d.png", prefixe, numero)
+                String.format(Locale.ROOT, "%s%03d.%s", prefixe, numero, extension)
             );
 
             OutputStream sortie;
@@ -268,7 +301,8 @@ public class Extraction
                     StandardOpenOption.WRITE
                 );
             } catch (FileAlreadyExistsException e) {
-                numero++;      // icii on augmente le numero 
+                // Le nom existe déjà : chercher le prochain numéro libre.
+                numero++;
                 continue;
             }
 

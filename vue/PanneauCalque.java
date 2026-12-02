@@ -56,14 +56,26 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
+import controlleur.Controller;
 import metier.Calque;
-import metier.Extraction;
+import metier.Dessin;
+import metier.DocumentCalques;
 
+/**
+ * Vue Swing d'un document de calques.
+ *
+ * Elle collecte les actions de l'utilisateur et les transmet au contrôleur.
+ * Les objets {@link Calque} sont uniquement lus pour alimenter les composants
+ * et dessiner la toile.
+ */
 class PanneauCalque extends JPanel
 {
     private static final DataFlavor FORMAT_TRAITS = new DataFlavor(DataFlavor.javaJVMLocalObjectMimeType
-            + ";class=" + ZoneDessin.CopieTraits.class.getName(), "Traits du dessin");
+            + ";class=" + Dessin.CopieTraits.class.getName(), "Traits du dessin");
 
+    private final Controller controleur;
+    private final DocumentCalques document;
+    private final Dessin dessin;
     private final DefaultListModel<ImageDisponible> images;
     private final JList<ImageDisponible> listeImages;
     private final DefaultListModel<Calque> calques = new DefaultListModel<>();
@@ -76,27 +88,13 @@ class PanneauCalque extends JPanel
     private final JButton annuler = new JButton("Annuler le dernier trait");
     private final JButton effacer = new JButton("Effacer les traits");
     private final JButton supprimerSelection = new JButton("Supprimer");
-    private final JButton enregistrer = new JButton("Enregistrer le dessin");
+    private final JButton enregistrer = new JButton("Enregistrer les calques");
     private final JCheckBox visible = new JCheckBox("Visible");
     private final JSlider opacite = new JSlider(0, 100, 50);
     private final JLabel valeurOpacite = new JLabel("Opacité");
     private final JSpinner echelleCalque = new JSpinner(new SpinnerNumberModel(100, 10, 500, 10));
-    private final JRadioButton pipette = new JRadioButton("Pipette");
-    private final ZoneDessin zoneDessin = new ZoneDessin(calques, this::actualiserBoutonsDessin);
-    private final JScrollPane defilementDessin = new JScrollPane(zoneDessin) {
-        @Override
-        protected void processMouseWheelEvent(MouseWheelEvent evenement)
-        {
-            if (evenement.isControlDown()) {
-                Point point = SwingUtilities.convertPoint(this, evenement.getPoint(), getViewport());
-                if (getViewport().contains(point))
-                    changerZoom(-25 * evenement.getWheelRotation(), point);
-                evenement.consume();
-            } else {
-                super.processMouseWheelEvent(evenement);
-            }
-        }
-    };
+    private final ZoneDessin zoneDessin;
+    private final JScrollPane defilementDessin;
     private final JButton copierDessin = new JButton("Copier le dessin");
     private final JRadioButton selection = new JRadioButton("Sélection");
     private final JCheckBox afficherTraits = new JCheckBox("Afficher les traits", true);
@@ -109,16 +107,34 @@ class PanneauCalque extends JPanel
     private boolean copierDepuisImages;
     private boolean miseAJourControles;
 
-    PanneauCalque()
+    PanneauCalque(Controller controleur)
     {
-        this(new DefaultListModel<>());
+        this(controleur, new DefaultListModel<>());
     }
 
-    private PanneauCalque(DefaultListModel<ImageDisponible> images)
+    private PanneauCalque(Controller controleur, DefaultListModel<ImageDisponible> images)
     {
         super(new BorderLayout());
+        this.controleur = controleur;
+        this.document = controleur.creerDocumentCalques();
+        this.dessin = controleur.creerDessin();
         this.images = images;
         listeImages = new JList<>(images);
+        zoneDessin = new ZoneDessin(controleur, document, dessin, this::actualiserBoutonsDessin);
+        defilementDessin = new JScrollPane(zoneDessin) {
+            @Override
+            protected void processMouseWheelEvent(MouseWheelEvent evenement)
+            {
+                if (evenement.isControlDown()) {
+                    Point point = SwingUtilities.convertPoint(this, evenement.getPoint(), getViewport());
+                    if (getViewport().contains(point))
+                        changerZoom(-25 * evenement.getWheelRotation(), point);
+                    evenement.consume();
+                } else {
+                    super.processMouseWheelEvent(evenement);
+                }
+            }
+        };
 
         JPanel toile = new JPanel(new BorderLayout());
         toile.setBorder(BorderFactory.createTitledBorder("Zone de dessin"));
@@ -165,7 +181,7 @@ class PanneauCalque extends JPanel
 
     PanneauCalque nouveauPanneau()
     {
-        return new PanneauCalque(images);
+        return new PanneauCalque(controleur, images);
     }
 
     private JPanel creerBarreOutils()
@@ -215,13 +231,11 @@ class PanneauCalque extends JPanel
         modes.add(deplacement);
         modes.add(gomme);
         modes.add(selection);
-        modes.add(pipette);
         selection.setToolTipText("Clique sur un trait ou trace un rectangle. Fais glisser la sélection pour la déplacer.");
         dessin.addActionListener(evenement -> changerMode(ZoneDessin.Mode.DESSIN));
         deplacement.addActionListener(evenement -> changerMode(ZoneDessin.Mode.DEPLACEMENT));
         gomme.addActionListener(evenement -> changerMode(ZoneDessin.Mode.GOMME));
         selection.addActionListener(evenement -> changerMode(ZoneDessin.Mode.SELECTION));
-        pipette.addActionListener(evenement -> changerMode(ZoneDessin.Mode.PIPETTE));
 
         JPanel panneau = new JPanel(new FlowLayout(FlowLayout.LEFT));
         panneau.add(dessin);
@@ -361,7 +375,7 @@ class PanneauCalque extends JPanel
     {
         Transferable transfert = pressePapiers.getContents(null);
         if (transfert != null && transfert.isDataFlavorSupported(FORMAT_TRAITS)) {
-            ZoneDessin.CopieTraits copie = (ZoneDessin.CopieTraits) transfert.getTransferData(FORMAT_TRAITS);
+            Dessin.CopieTraits copie = (Dessin.CopieTraits) transfert.getTransferData(FORMAT_TRAITS);
             selection.setSelected(true);
             afficherTraits.setSelected(true);
             reglageGomme.setVisible(false);
@@ -445,14 +459,12 @@ class PanneauCalque extends JPanel
         transparence.add(visible, BorderLayout.EAST);
         commandes.add(transparence);
 
-        JPanel tailleEtFond = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        JPanel tailleCalque = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         JLabel labelEchelle = new JLabel("Taille (%)");
         labelEchelle.setLabelFor(echelleCalque);
-        pipette.setToolTipText("Clique sur la couleur à rendre transparente dans le calque sélectionné.");
-        tailleEtFond.add(labelEchelle);
-        tailleEtFond.add(echelleCalque);
-        tailleEtFond.add(pipette);
-        commandes.add(tailleEtFond);
+        tailleCalque.add(labelEchelle);
+        tailleCalque.add(echelleCalque);
+        commandes.add(tailleCalque);
 
         JPanel ordre = new JPanel(new GridLayout(2, 2, 4, 2));
         ordre.add(descendre);
@@ -490,13 +502,14 @@ class PanneauCalque extends JPanel
         JFileChooser selecteur = new JFileChooser(new File("images"));
         selecteur.setMultiSelectionEnabled(true);
         selecteur.setAcceptAllFileFilterUsed(false);
-        selecteur.setFileFilter(new FileNameExtensionFilter("Images PNG ou JPEG", "png", "jpg", "jpeg"));
+        selecteur.setFileFilter(new FileNameExtensionFilter(
+                "Images PNG, JPEG ou fichiers CALQUE", "png", "jpg", "jpeg", "calque"));
         if (selecteur.showOpenDialog(this) != JFileChooser.APPROVE_OPTION)
             return;
 
         for (File fichier : selecteur.getSelectedFiles()) {
             try {
-                ajouterImage(fichier.getName(), Extraction.lireImage(fichier));
+                ajouterImage(fichier.getName(), controleur.importerImageCalque(fichier));
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(this, fichier.getName() + " · " + e.getMessage(),
                         "Ouverture impossible", JOptionPane.ERROR_MESSAGE);
@@ -510,12 +523,21 @@ class PanneauCalque extends JPanel
         if (entree == null)
             return;
 
-        Calque calque = new Calque(entree.nom, entree.image);
-        calques.addElement(calque);
+        Calque calque = controleur.ajouterCalque(document, entree.nom, entree.image);
+        synchroniserCalques();
         int dernier = calques.size() - 1;
         listeCalques.setSelectedIndex(dernier);
         listeCalques.ensureIndexIsVisible(dernier);
         zoneDessin.afficherCalque(calque);
+        actualiserBoutonsDessin();
+    }
+
+    /** Reconstruit le modèle de liste Swing depuis le modèle métier. */
+    private void synchroniserCalques()
+    {
+        calques.clear();
+        for (Calque calque : document.getCalques())
+            calques.addElement(calque);
     }
 
     private void actualiserCalqueSelectionne()
@@ -524,7 +546,8 @@ class PanneauCalque extends JPanel
         List<Calque> calquesSelectionnes = listeCalques.getSelectedValuesList();
         boolean selection = !calquesSelectionnes.isEmpty();
         boolean calqueUnique = calquesSelectionnes.size() == 1;
-        zoneDessin.selectionnerCalques(calquesSelectionnes);
+        controleur.selectionnerCalques(document, listeCalques.getSelectedIndices());
+        zoneDessin.repaint();
 
         miseAJourControles = true;
         int valeur = selection ? calquesSelectionnes.get(0).getOpacite() : 50;
@@ -545,7 +568,6 @@ class PanneauCalque extends JPanel
             valeurOpacite.setText(selection ? "Opacité " + valeur + " %" : "Opacité");
         opacite.setEnabled(selection);
         echelleCalque.setEnabled(calqueUnique);
-        actualiserPipette();
         visible.setEnabled(selection);
         retirer.setEnabled(selection);
         renommerCalque.setEnabled(calqueUnique);
@@ -557,10 +579,8 @@ class PanneauCalque extends JPanel
     {
         if (!miseAJourControles && !listeCalques.isSelectionEmpty()) {
             int valeur = opacite.getValue();
-            for (Calque calque : listeCalques.getSelectedValuesList())
-                calque.setOpacite(valeur);
+            controleur.modifierOpacite(document, listeCalques.getSelectedIndices(), valeur);
             valeurOpacite.setText("Opacité " + valeur + " %");
-            actualiserPipette();
             zoneDessin.repaint();
         }
     }
@@ -569,23 +589,15 @@ class PanneauCalque extends JPanel
     {
         if (!miseAJourControles && listeCalques.getSelectedIndices().length == 1) {
             Calque calque = listeCalques.getSelectedValue();
-            calque.setEchelle((Integer) echelleCalque.getValue());
+            controleur.modifierEchelle(document, listeCalques.getSelectedIndex(),
+                    (Integer) echelleCalque.getValue());
             zoneDessin.afficherCalque(calque);
         }
     }
 
-    private void actualiserPipette()
-    {
-        Calque calque = listeCalques.getSelectedValue();
-        pipette.setEnabled(listeCalques.getSelectedIndices().length == 1
-                && calque.estVisible() && calque.getOpacite() > 0);
-    }
-
     private void modifierVisibilite()
     {
-        for (Calque calque : listeCalques.getSelectedValuesList())
-            calque.setVisible(visible.isSelected());
-        actualiserPipette();
+        controleur.modifierVisibilite(document, listeCalques.getSelectedIndices(), visible.isSelected());
         zoneDessin.repaint();
     }
 
@@ -596,9 +608,9 @@ class PanneauCalque extends JPanel
         if (index < 0 || destination < 0 || destination >= calques.size())
             return;
 
-        // La liste et le dessin suivent le même ordre, du calque du fond vers le premier plan.
-        Calque calque = calques.remove(index);
-        calques.add(destination, calque);
+        // La liste et le dessin suivent le même ordre, du fond vers le premier plan.
+        controleur.changerOrdreCalque(document, index, destination);
+        synchroniserCalques();
         listeCalques.setSelectedIndex(destination);
         listeCalques.ensureIndexIsVisible(destination);
         zoneDessin.repaint();
@@ -616,9 +628,9 @@ class PanneauCalque extends JPanel
 
     void renommerCalque(int index, String nom)
     {
-        Calque calque = calques.get(index);
-        calque.setNom(nom);
-        calques.set(index, calque);
+        controleur.renommerCalque(document, index, nom);
+        synchroniserCalques();
+        listeCalques.setSelectedIndex(index);
     }
 
     private void retirerCalques()
@@ -627,11 +639,12 @@ class PanneauCalque extends JPanel
         if (indices.length == 0)
             return;
         listeCalques.clearSelection();
-        for (int i = indices.length - 1; i >= 0; i--)
-            calques.remove(indices[i]);
+        controleur.retirerCalques(document, indices);
+        synchroniserCalques();
         if (!calques.isEmpty())
             listeCalques.setSelectedIndex(Math.min(indices[0], calques.size() - 1));
         zoneDessin.repaint();
+        actualiserBoutonsDessin();
     }
 
     private void actualiserBoutonsDessin()
@@ -639,7 +652,7 @@ class PanneauCalque extends JPanel
         boolean contientTraits = zoneDessin.contientTraits();
         annuler.setEnabled(contientTraits);
         effacer.setEnabled(contientTraits);
-        enregistrer.setEnabled(contientTraits);
+        enregistrer.setEnabled(contientTraits || document.getNombreCalques() > 0);
         copierDessin.setEnabled(contientTraits);
         supprimerSelection.setEnabled(zoneDessin.contientSelection());
     }
@@ -661,9 +674,11 @@ class PanneauCalque extends JPanel
             return;
 
         try {
-            Path fichier = Extraction.enregistrerPngNumerote(zoneDessin.creerImageDessin(),
-                    destination.getSelectedFile().toPath(), "calque");
-            JOptionPane.showMessageDialog(this, "Dessin enregistré dans " + fichier.toAbsolutePath());
+            Dimension taille = zoneDessin.getTailleDessin();
+            Path fichier = controleur.enregistrerCalque(document, dessin,
+                    taille.width, taille.height, destination.getSelectedFile().toPath());
+            JOptionPane.showMessageDialog(this,
+                    "Projet de calques enregistré dans " + fichier.toAbsolutePath());
         } catch (IOException | IllegalArgumentException e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), "Enregistrement impossible", JOptionPane.ERROR_MESSAGE);
         }
@@ -694,7 +709,7 @@ class PanneauCalque extends JPanel
     private static class ContenuPressePapiers implements Transferable
     {
         private final BufferedImage image;
-        private final ZoneDessin.CopieTraits traits;
+        private final Dessin.CopieTraits traits;
 
         ContenuPressePapiers(BufferedImage image)
         {
@@ -702,7 +717,7 @@ class PanneauCalque extends JPanel
             this.traits = null;
         }
 
-        ContenuPressePapiers(ZoneDessin.CopieTraits traits)
+        ContenuPressePapiers(Dessin.CopieTraits traits)
         {
             this.image = null;
             this.traits = traits;

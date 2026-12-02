@@ -8,6 +8,10 @@ import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 
+/**
+ * Vue qui gère les onglets de travail et l'onglet spécial « + ».
+ * Chaque onglet créé possède un document métier indépendant.
+ */
 class OngletsCalques extends JTabbedPane
 {
     private final JPanel ongletAjout = new JPanel();

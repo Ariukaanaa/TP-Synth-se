@@ -20,6 +20,10 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 
 import controlleur.Controller;
 
+/**
+ * Vue de l'image source et de la sélection rectangulaire à découper.
+ * Les opérations de fichier et d'extraction sont déléguées au contrôleur.
+ */
 class PanneauSource extends JPanel
 {
     private final Controller controleur;

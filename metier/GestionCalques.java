@@ -4,7 +4,12 @@ import java.awt.Point;
 import java.util.ArrayList;
 import java.util.List;
 
-public class GestionCalques
+/**
+ * Service interne qui gère la sélection et le déplacement groupé.
+ * Il n'est exposé ni au contrôleur ni à la vue : {@link DocumentCalques}
+ * constitue la façade du modèle.
+ */
+class GestionCalques
 {
     private final ArrayList<Calque> selection = new ArrayList<>();
     private final ArrayList<Point> positionsInitiales = new ArrayList<>();
@@ -22,11 +27,6 @@ public class GestionCalques
     public boolean estSelectionne(Calque calque)
     {
         return selection.contains(calque);
-    }
-
-    public Calque getCalqueUnique()
-    {
-        return selection.size() == 1 ? selection.get(0) : null;
     }
 
     public void commencerDeplacement(Point souris)

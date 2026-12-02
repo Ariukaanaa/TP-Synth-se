@@ -12,6 +12,11 @@ import java.awt.image.BufferedImage;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
+/**
+ * Composant de rendu de l'image source.
+ * Il ne modifie pas le métier et conserve seulement l'état visuel de la
+ * sélection effectuée avec la souris.
+ */
 class ZoneImage extends JPanel
 {
     private BufferedImage image;

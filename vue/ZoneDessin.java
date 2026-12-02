@@ -12,22 +12,24 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
-import java.awt.image.BufferedImage;
-import java.util.ArrayList;
-import java.util.List;
 
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.ListModel;
 import javax.swing.SwingUtilities;
 
+import controlleur.Controller;
 import metier.Calque;
-import metier.GestionCalques;
+import metier.Dessin;
+import metier.DocumentCalques;
 
+/**
+ * Vue graphique de la toile et gestionnaire des interactions de dessin.
+ *
+ * Elle convertit les gestes de souris en commandes. Les calques et les traits
+ * sont lus pour le rendu, mais toute mutation est transmise au contrôleur.
+ */
 class ZoneDessin extends JPanel
 {
     private static final int TOLERANCE_ARRET = 4;
@@ -35,10 +37,11 @@ class ZoneDessin extends JPanel
     private static final Color COULEUR_SELECTION = new Color(32, 99, 197);
     static final int TAILLE_GOMME_INITIALE = 16;
 
-    enum Mode { DESSIN, DEPLACEMENT, GOMME, SELECTION, PIPETTE }
+    enum Mode { DESSIN, DEPLACEMENT, GOMME, SELECTION }
 
-    private final ArrayList<Trait> segments = new ArrayList<>();
-    private final ListModel<Calque> calques;
+    private final Controller controleur;
+    private final DocumentCalques document;
+    private final Dessin dessin;
     private final Runnable traitsModifies;
     private Mode mode = Mode.DESSIN;
     private BasicStroke gomme = new BasicStroke(TAILLE_GOMME_INITIALE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
@@ -50,22 +53,20 @@ class ZoneDessin extends JPanel
     private Point dernierPointGomme;
     private Point dernierPoint;
     private Point apercu;
-    private final ArrayList<Trait> selection = new ArrayList<>();
     private Point departSelection;
     private Point departDeplacement;
     private Point departRedimensionnement;
-    private Rectangle limitesInitiales;
-    private final ArrayList<Area> formesInitiales = new ArrayList<>();
-    private boolean selectionAdditionnelle;
     private Rectangle rectangleSelection;
     private Rectangle limitesSelection;
-    private CopieTraits derniereCopieCollee;
+    private Dessin.CopieTraits derniereCopieCollee;
     private int decalageCollage;
-    private final GestionCalques gestionCalques = new GestionCalques();
 
-    ZoneDessin(ListModel<Calque> calques, Runnable traitsModifies)
+    ZoneDessin(Controller controleur, DocumentCalques document, Dessin dessin,
+            Runnable traitsModifies)
     {
-        this.calques = calques;
+        this.controleur = controleur;
+        this.document = document;
+        this.dessin = dessin;
         this.traitsModifies = traitsModifies;
         setBackground(Color.WHITE);
         setPreferredSize(new Dimension(640, 480));
@@ -77,21 +78,15 @@ class ZoneDessin extends JPanel
         addMouseMotionListener(souris);
     }
 
-    void selectionnerCalques(List<Calque> selection)
-    {
-        gestionCalques.selectionner(selection);
-        repaint();
-    }
-
     void changerMode(Mode mode)
     {
         this.mode = mode;
         dernierPointGomme = null;
         if (mode != Mode.SELECTION)
             annulerSelection();
-        setCursor(Cursor.getPredefinedCursor(mode == Mode.GOMME || mode == Mode.SELECTION || mode == Mode.PIPETTE
+        setCursor(Cursor.getPredefinedCursor(mode == Mode.GOMME || mode == Mode.SELECTION
                 ? Cursor.CROSSHAIR_CURSOR : Cursor.DEFAULT_CURSOR));
-        gestionCalques.terminerDeplacement();
+        controleur.terminerDeplacementCalques(document);
         terminerTrace();
     }
 
@@ -99,16 +94,6 @@ class ZoneDessin extends JPanel
     {
         agrandir(calque.getX() + calque.getLargeurAffichee(),
                 calque.getY() + calque.getHauteurAffichee());
-        repaint();
-    }
-
-    void preleverFond(Point point)
-    {
-        Calque calque = gestionCalques.getCalqueUnique();
-        if (calque == null || !calque.estVisible() || calque.getOpacite() == 0)
-            throw new IllegalArgumentException("Sélectionne un seul calque visible pour utiliser la pipette.");
-
-        calque.enleverFond(point.x, point.y);
         repaint();
     }
 
@@ -126,7 +111,7 @@ class ZoneDessin extends JPanel
         apercu = null;
         dernierPointGomme = null;
         terminerGesteSelection();
-        gestionCalques.terminerDeplacement();
+        controleur.terminerDeplacementCalques(document);
         actualiserTaille();
         repaint();
     }
@@ -136,6 +121,12 @@ class ZoneDessin extends JPanel
         setPreferredSize(new Dimension((int) Math.ceil(tailleDessin.width * zoom),
                 (int) Math.ceil(tailleDessin.height * zoom)));
         revalidate();
+    }
+
+    /** Retourne les dimensions logiques de la toile pour la sauvegarde du projet. */
+    Dimension getTailleDessin()
+    {
+        return new Dimension(tailleDessin);
     }
 
     private Point positionDessin(MouseEvent evenement)
@@ -179,7 +170,7 @@ class ZoneDessin extends JPanel
 
         if (dernierPoint != null) {
             Area forme = new Area(stylo.createStrokedShape(new Line2D.Double(dernierPoint, point)));
-            segments.add(new Trait(forme, couleurStylo));
+            controleur.ajouterTrait(dessin, forme, couleurStylo);
             Rectangle limites = forme.getBounds();
             agrandir(limites.x + limites.width + 1, limites.y + limites.height + 1);
             traitsModifies.run();
@@ -196,13 +187,13 @@ class ZoneDessin extends JPanel
         repaint();
     }
 
-    boolean contientTraits() { return !segments.isEmpty(); }
+    boolean contientTraits() { return dessin.contientTraits(); }
 
-    boolean contientSelection() { return !selection.isEmpty(); }
+    boolean contientSelection() { return dessin.contientSelection(); }
 
     void annulerSelection()
     {
-        selection.clear();
+        controleur.annulerSelectionTraits(dessin);
         limitesSelection = null;
         terminerGesteSelection();
         traitsModifies.run();
@@ -214,8 +205,7 @@ class ZoneDessin extends JPanel
         departSelection = null;
         departDeplacement = null;
         departRedimensionnement = null;
-        limitesInitiales = null;
-        formesInitiales.clear();
+        controleur.terminerTransformationTraits(dessin);
         rectangleSelection = null;
     }
 
@@ -237,33 +227,22 @@ class ZoneDessin extends JPanel
             departSelection = point;
         } else if (limitesSelection != null && poigneeSelection().contains(point)) {
             departRedimensionnement = point;
-            limitesInitiales = new Rectangle(limitesSelection);
-            for (Trait trait : selection)
-                formesInitiales.add(new Area(trait.forme));
+            controleur.commencerRedimensionnementTraits(dessin);
         } else if (limitesSelection != null && limitesSelection.contains(point)) {
             departDeplacement = point;
         } else {
             annulerSelection();
             departSelection = point;
         }
-        selectionAdditionnelle = additionnelle;
     }
 
     private void redimensionnerSelection(Point point)
     {
-        int largeur = Math.max(1, limitesInitiales.width + point.x - departRedimensionnement.x);
-        int hauteur = Math.max(1, limitesInitiales.height + point.y - departRedimensionnement.y);
-        AffineTransform transformation = new AffineTransform();
-        transformation.translate(limitesInitiales.x, limitesInitiales.y);
-        transformation.scale((double) largeur / limitesInitiales.width, (double) hauteur / limitesInitiales.height);
-        transformation.translate(-limitesInitiales.x, -limitesInitiales.y);
-
-        // Chaque aperçu repart de la forme d’origine pour éviter les erreurs cumulées.
-        for (int i = 0; i < selection.size(); i++)
-            selection.get(i).forme = formesInitiales.get(i).createTransformedArea(transformation);
-        limitesSelection = calculerLimites(selection);
-        agrandir(limitesSelection.x + limitesSelection.width + 1,
-                limitesSelection.y + limitesSelection.height + 1);
+        limitesSelection = controleur.redimensionnerTraits(
+                dessin, departRedimensionnement, point);
+        if (limitesSelection != null)
+            agrandir(limitesSelection.x + limitesSelection.width + 1,
+                    limitesSelection.y + limitesSelection.height + 1);
         repaint();
     }
 
@@ -276,15 +255,13 @@ class ZoneDessin extends JPanel
             rectangleSelection.add(point);
             repaint();
         } else if (departDeplacement != null) {
-            int dx = Math.max(-limitesSelection.x, point.x - departDeplacement.x);
-            int dy = Math.max(-limitesSelection.y, point.y - departDeplacement.y);
+            int dx = point.x - departDeplacement.x;
+            int dy = point.y - departDeplacement.y;
             if (dx != 0 || dy != 0) {
-                AffineTransform translation = AffineTransform.getTranslateInstance(dx, dy);
-                for (Trait trait : selection)
-                    trait.forme.transform(translation);
-                limitesSelection.translate(dx, dy);
-                agrandir(limitesSelection.x + limitesSelection.width + 1,
-                        limitesSelection.y + limitesSelection.height + 1);
+                limitesSelection = controleur.deplacerTraits(dessin, dx, dy);
+                if (limitesSelection != null)
+                    agrandir(limitesSelection.x + limitesSelection.width + 1,
+                            limitesSelection.y + limitesSelection.height + 1);
                 repaint();
             }
             departDeplacement = point;
@@ -297,78 +274,38 @@ class ZoneDessin extends JPanel
         if (departSelection != null) {
             // Un clic sélectionne le trait le plus haut sous la souris.
             if (point.equals(departSelection)) {
-                double rayon = 3 / zoom;
-                for (int i = segments.size() - 1; i >= 0; i--) {
-                    Trait trait = segments.get(i);
-                    if (trait.forme.intersects(point.x - rayon, point.y - rayon, rayon * 2, rayon * 2)) {
-                        if (!selection.remove(trait))
-                            selection.add(trait);
-                        break;
-                    }
-                }
+                controleur.selectionnerTrait(dessin, point, 3 / zoom);
             } else {
-                rectangleSelection.grow(1, 1);
-                for (Trait trait : segments) {
-                    if (trait.forme.intersects(rectangleSelection)
-                            && (!selectionAdditionnelle || !selection.contains(trait)))
-                        selection.add(trait);
-                }
+                controleur.selectionnerTraits(dessin, rectangleSelection);
             }
-            limitesSelection = calculerLimites(selection);
+            limitesSelection = dessin.getLimitesSelection();
         }
         terminerGesteSelection();
         traitsModifies.run();
         repaint();
     }
 
-    private static Rectangle calculerLimites(ArrayList<Trait> traits)
+    Dessin.CopieTraits copierTraits(boolean tout)
     {
-        Rectangle limites = null;
-        for (Trait trait : traits) {
-            if (limites == null)
-                limites = trait.forme.getBounds();
-            else
-                limites.add(trait.forme.getBounds());
-        }
-        return limites;
-    }
-
-    CopieTraits copierTraits(boolean tout)
-    {
-        ArrayList<Trait> source = new ArrayList<>();
-        for (Trait trait : segments) {
-            if (tout || selection.contains(trait))
-                source.add(trait);
-        }
-        if (source.isEmpty())
-            throw new IllegalArgumentException("Sélectionne au moins un trait à copier.");
-        return new CopieTraits(source);
+        return controleur.copierTraits(dessin, tout);
     }
 
     void supprimerSelection()
     {
         if (contientSelection()) {
-            segments.removeAll(selection);
+            controleur.supprimerTraitsSelectionnes(dessin);
             annulerSelection();
         }
     }
 
-    void collerTraits(CopieTraits copie)
+    void collerTraits(Dessin.CopieTraits copie)
     {
         traitsVisibles = true;
         changerMode(Mode.SELECTION);
         annulerSelection();
         decalageCollage = copie == derniereCopieCollee ? decalageCollage + 16 : 16;
         derniereCopieCollee = copie;
-        int dx = Math.max(decalageCollage, -copie.limites.x);
-        int dy = Math.max(decalageCollage, -copie.limites.y);
-        AffineTransform translation = AffineTransform.getTranslateInstance(dx, dy);
-        for (Trait trait : copie.traits) {
-            Trait nouveau = new Trait(trait.forme.createTransformedArea(translation), trait.couleur);
-            segments.add(nouveau);
-            selection.add(nouveau);
-        }
-        limitesSelection = calculerLimites(selection);
+        limitesSelection = controleur.collerTraits(dessin, copie, decalageCollage);
         agrandir(limitesSelection.x + limitesSelection.width + 1,
                 limitesSelection.y + limitesSelection.height + 1);
         SwingUtilities.invokeLater(this::montrerSelection);
@@ -389,8 +326,8 @@ class ZoneDessin extends JPanel
     void annulerTrait()
     {
         if (contientTraits()) {
-            selection.remove(segments.remove(segments.size() - 1));
-            limitesSelection = calculerLimites(selection);
+            controleur.annulerDernierTrait(dessin);
+            limitesSelection = dessin.getLimitesSelection();
             terminerGesteSelection();
             terminerTrace();
             traitsModifies.run();
@@ -399,7 +336,7 @@ class ZoneDessin extends JPanel
 
     void effacerTraits()
     {
-        segments.clear();
+        controleur.effacerTraits(dessin);
         annulerSelection();
         terminerTrace();
         traitsModifies.run();
@@ -419,13 +356,8 @@ class ZoneDessin extends JPanel
         }
         dernierPointGomme = arrivee;
 
-        // La gomme enlève seulement la zone parcourue dans les traits.
-        Rectangle limites = passage.getBounds();
-        for (Trait segment : segments) {
-            if (segment.forme.intersects(limites))
-                segment.forme.subtract(passage);
-        }
-        segments.removeIf(segment -> segment.forme.isEmpty());
+        controleur.gommerTraits(dessin, passage);
+        limitesSelection = dessin.getLimitesSelection();
         traitsModifies.run();
         repaint();
     }
@@ -436,8 +368,8 @@ class ZoneDessin extends JPanel
         super.paintComponent(g);
         Graphics2D dessin = (Graphics2D) g.create();
         dessin.scale(zoom, zoom);
-        for (int i = 0; i < calques.getSize(); i++) {
-            Calque calque = calques.getElementAt(i);
+        for (int i = 0; i < document.getNombreCalques(); i++) {
+            Calque calque = document.getCalque(i);
             if (calque.estVisible() && calque.getOpacite() > 0) {
                 dessin.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, calque.getOpacite() / 100f));
                 dessin.drawImage(calque.getImage(), calque.getX(), calque.getY(),
@@ -461,9 +393,9 @@ class ZoneDessin extends JPanel
     {
         dessin.setComposite(AlphaComposite.SrcOver);
         dessin.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        for (int i = 0; i < calques.getSize(); i++) {
-            Calque calque = calques.getElementAt(i);
-            if (calque.estVisible() && gestionCalques.estSelectionne(calque)) {
+        for (int i = 0; i < document.getNombreCalques(); i++) {
+            Calque calque = document.getCalque(i);
+            if (calque.estVisible() && controleur.estCalqueSelectionne(document, calque)) {
                 Rectangle contour = new Rectangle(calque.getX(), calque.getY(),
                         calque.getLargeurAffichee(), calque.getHauteurAffichee());
                 for (int largeur = 10; largeur >= 4; largeur -= 2) {
@@ -480,16 +412,11 @@ class ZoneDessin extends JPanel
 
     private void dessinerTraits(Graphics2D dessin)
     {
-        dessinerTraits(dessin, segments);
-    }
-
-    private static void dessinerTraits(Graphics2D dessin, ArrayList<Trait> traits)
-    {
         dessin.setComposite(AlphaComposite.SrcOver);
         dessin.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        for (Trait segment : traits) {
-            dessin.setColor(segment.couleur);
-            dessin.fill(segment.forme);
+        for (Dessin.Trait trait : this.dessin.getTraits()) {
+            dessin.setColor(trait.getCouleur());
+            dessin.fill(trait.getForme());
         }
     }
 
@@ -507,55 +434,6 @@ class ZoneDessin extends JPanel
             dessin.fill(poigneeSelection());
     }
 
-    BufferedImage creerImageDessin()
-    {
-        if (!contientTraits())
-            throw new IllegalArgumentException("Trace au moins un segment avant d’enregistrer.");
-
-        // L’export utilise la toile entière et partage uniquement le rendu des traits.
-        BufferedImage image = new BufferedImage(tailleDessin.width, tailleDessin.height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D dessin = image.createGraphics();
-        dessinerTraits(dessin);
-        dessin.dispose();
-        return image;
-    }
-
-    private static class Trait
-    {
-        private Area forme;
-        private final Color couleur;
-
-        Trait(Area forme, Color couleur)
-        {
-            this.forme = forme;
-            this.couleur = couleur;
-        }
-    }
-
-    static class CopieTraits
-    {
-        private final ArrayList<Trait> traits = new ArrayList<>();
-        private final Rectangle limites;
-
-        CopieTraits(ArrayList<Trait> source)
-        {
-            // La copie reste intacte si les traits originaux sont déplacés ou gommés.
-            for (Trait trait : source)
-                traits.add(new Trait(new Area(trait.forme), trait.couleur));
-            limites = calculerLimites(traits);
-        }
-
-        BufferedImage creerImage()
-        {
-            BufferedImage image = new BufferedImage(limites.width, limites.height, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D dessin = image.createGraphics();
-            dessin.translate(-limites.x, -limites.y);
-            dessinerTraits(dessin, traits);
-            dessin.dispose();
-            return image;
-        }
-    }
-
     private class GestionSouris extends MouseAdapter
     {
         @Override
@@ -565,7 +443,7 @@ class ZoneDessin extends JPanel
             if (!SwingUtilities.isLeftMouseButton(evenement))
                 return;
             if (mode == Mode.DEPLACEMENT)
-                gestionCalques.commencerDeplacement(positionDessin(evenement));
+                controleur.commencerDeplacementCalques(document, positionDessin(evenement));
             else if (mode == Mode.GOMME && traitsVisibles)
                 gommer(positionDessin(evenement));
             else if (mode == Mode.SELECTION && traitsVisibles)
@@ -579,7 +457,7 @@ class ZoneDessin extends JPanel
                 if (dernierPointGomme != null && !dernierPointGomme.equals(positionDessin(evenement)))
                     gommer(positionDessin(evenement));
                 dernierPointGomme = null;
-                gestionCalques.terminerDeplacement();
+                controleur.terminerDeplacementCalques(document);
                 if (gesteSelectionEnCours())
                     finaliserSelection(positionDessin(evenement));
             }
@@ -592,15 +470,6 @@ class ZoneDessin extends JPanel
                 terminerTrace();
             else if (mode == Mode.DESSIN && traitsVisibles && SwingUtilities.isLeftMouseButton(evenement))
                 tracer(positionDessin(evenement));
-            else if (mode == Mode.PIPETTE && SwingUtilities.isLeftMouseButton(evenement)) {
-                try {
-                    preleverFond(new Point((int) Math.floor(evenement.getX() / zoom),
-                            (int) Math.floor(evenement.getY() / zoom)));
-                } catch (IllegalArgumentException e) {
-                    JOptionPane.showMessageDialog(ZoneDessin.this, e.getMessage(),
-                            "Pipette", JOptionPane.WARNING_MESSAGE);
-                }
-            }
         }
 
         @Override
@@ -632,15 +501,15 @@ class ZoneDessin extends JPanel
                 glisserSelection(positionDessin(evenement));
                 scrollRectToVisible(new Rectangle(evenement.getX(), evenement.getY(), 1, 1));
             }
-            else if (gestionCalques.peutDeplacer())
+            else if (controleur.peutDeplacerCalques(document))
             {
-                gestionCalques.deplacer(positionDessin(evenement));
+                controleur.deplacerCalques(document, positionDessin(evenement));
 
                 int largeur = 0;
                 int hauteur = 0;
-                for (int i = 0; i < calques.getSize(); i++) {
-                    Calque calque = calques.getElementAt(i);
-                    if (gestionCalques.estSelectionne(calque)) {
+                for (int i = 0; i < document.getNombreCalques(); i++) {
+                    Calque calque = document.getCalque(i);
+                    if (controleur.estCalqueSelectionne(document, calque)) {
                         largeur = Math.max(largeur, calque.getX() + calque.getLargeurAffichee());
                         hauteur = Math.max(hauteur, calque.getY() + calque.getHauteurAffichee());
                     }

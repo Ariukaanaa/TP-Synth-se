@@ -11,6 +11,10 @@ import javax.swing.event.ListSelectionEvent;
 
 import controlleur.Controller;
 
+/**
+ * Vue des schémas extraits et des options d'export.
+ * Les images sont demandées au contrôleur; Swing ne conserve que les miniatures.
+ */
 class PanneauResultats extends JPanel
 {
     private final Controller controleur;
