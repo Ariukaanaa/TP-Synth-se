@@ -18,8 +18,11 @@ public class DocumentCalques
     /** Pile ordonnée du fond (indice 0) vers le premier plan. */
     private final ArrayList<Calque> calques = new ArrayList<>();
 
-    /** Service interne chargé de la sélection et des déplacements groupés. */
-    private final GestionCalques gestionSelection = new GestionCalques();
+    private final ArrayList<Calque> selection = new ArrayList<>();
+    private final ArrayList<Point> positionsInitiales = new ArrayList<>();
+    private Point depart;
+    private int minX;
+    private int minY;
 
     /** Retourne le nombre de calques, du fond vers le premier plan. */
     public int getNombreCalques() { return calques.size(); }
@@ -94,8 +97,9 @@ public class DocumentCalques
     /** Retire plusieurs calques en traitant les indices du plus grand au plus petit. */
     public void retirerCalques(int[] indices)
     {
-        // Retirer un calque sélectionné invaliderait les références du service.
-        gestionSelection.selectionner(List.of());
+        // Retirer un calque sélectionné invaliderait la sélection active.
+        selection.clear();
+        terminerDeplacement();
 
         // Une liste d'Integer peut être triée sans modifier le tableau fourni par la vue.
         ArrayList<Integer> ordre = new ArrayList<>();
@@ -111,41 +115,63 @@ public class DocumentCalques
     public void selectionnerCalques(int[] indices)
     {
         // La vue transmet des indices Swing; le métier travaille avec les entités.
-        ArrayList<Calque> selection = new ArrayList<>();
+        ArrayList<Calque> calquesSelectionnes = new ArrayList<>();
         for (int index : indices)
-            selection.add(calques.get(index));
-        // Le service reçoit toujours une nouvelle liste indépendante.
-        gestionSelection.selectionner(selection);
+            calquesSelectionnes.add(calques.get(index));
+        this.selection.clear();
+        this.selection.addAll(calquesSelectionnes);
+        terminerDeplacement();
     }
 
     /** Indique si un calque fait partie de la sélection active. */
     public boolean estSelectionne(Calque calque)
     {
-        return gestionSelection.estSelectionne(calque);
+        return selection.contains(calque);
     }
 
     /** Lance un déplacement groupé depuis la position de la souris. */
     public void commencerDeplacement(Point souris)
     {
-        gestionSelection.commencerDeplacement(souris);
+        if (selection.isEmpty())
+            return;
+
+        depart = souris;
+        positionsInitiales.clear();
+        minX = Integer.MAX_VALUE;
+        minY = Integer.MAX_VALUE;
+        for (Calque calque : selection) {
+            positionsInitiales.add(new Point(calque.getX(), calque.getY()));
+            minX = Math.min(minX, calque.getX());
+            minY = Math.min(minY, calque.getY());
+        }
     }
 
     /** Termine le déplacement groupé courant. */
     public void terminerDeplacement()
     {
-        gestionSelection.terminerDeplacement();
+        depart = null;
+        positionsInitiales.clear();
     }
 
     /** Indique si un déplacement groupé est en cours. */
     public boolean peutDeplacer()
     {
-        return gestionSelection.peutDeplacer();
+        return depart != null;
     }
 
     /** Applique le déplacement courant aux calques sélectionnés. */
     public void deplacer(Point souris)
     {
-        gestionSelection.deplacer(souris);
+        if (!peutDeplacer())
+            return;
+
+        // Garde un décalage commun tout en empêchant le groupe de sortir en haut ou à gauche.
+        int dx = Math.max(-minX, souris.x - depart.x);
+        int dy = Math.max(-minY, souris.y - depart.y);
+        for (int i = 0; i < selection.size(); i++) {
+            Point origine = positionsInitiales.get(i);
+            selection.get(i).placer(origine.x + dx, origine.y + dy);
+        }
     }
 
 }

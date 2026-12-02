@@ -14,7 +14,6 @@
 ./metier/DocumentCalques.java
 ./metier/Dessin.java
 ./metier/FichierCalque.java
-./metier/GestionCalques.java
 ./vue/PanneauCalque.java
 ./vue/ZoneDessin.java
 ./vue/OngletsCalques.java
