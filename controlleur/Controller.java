@@ -29,12 +29,19 @@ import vue.Fenetre;
  */
 public class Controller
 {
+    /** Service métier configuré avec la tolérance de détection du fond. */
     private final Extraction extraction = new Extraction(40);
+
+    /** Images découpées, conservées dans le même ordre que la liste de la vue. */
     private final List<BufferedImage> schemas = new ArrayList<>();
+
+    /** Image originale sur laquelle les prochaines sélections seront découpées. */
     private BufferedImage source;
+
     /** Ouvre l'image source utilisée par l'outil de découpage. */
     public BufferedImage ouvrirImage(File fichier) throws IOException
     {
+        // La lecture est effectuée par le métier; le contrôleur retient le résultat.
         source = Extraction.lireImage(fichier);
         return source;
     }
@@ -42,16 +49,21 @@ public class Controller
     /** Lit une image destinée à devenir un calque, sans changer l'image source. */
     public BufferedImage importerImageCalque(File fichier) throws IOException
     {
+        // Contrairement à ouvrirImage, cette opération ne remplace pas la source de découpage.
         return Extraction.lireImage(fichier);
     }
 
     /** Extrait le schéma contenu dans la sélection courante. */
     public BufferedImage decouper(Rectangle selection)
     {
+        // Le contrôleur bloque les commandes incohérentes avant d'appeler le métier.
         if (source == null || selection == null || selection.isEmpty())
             throw new IllegalArgumentException("Trace un rectangle autour du schéma à découper.");
         
+        // L'algorithme de détection et de transparence appartient à Extraction.
         BufferedImage schema = extraction.decouper(source, selection);
+
+        // L'indice de cette liste devient l'identifiant utilisé par PanneauResultats.
         schemas.add(schema);
         return schema;
     }
@@ -62,22 +74,36 @@ public class Controller
     /** Enregistre une image extraite, avec redimensionnement optionnel. */
     public Path enregistrer(int index, Path dossier, String largeur, String hauteur) throws IOException
     {
+        // Travaille sur une référence locale afin de pouvoir la remplacer par une version redimensionnée.
         BufferedImage image = imageExtraite(index);
+
+        // Les deux textes sont simultanément null lorsque l'option est décochée.
         if (largeur != null && hauteur != null)
         {
+            // Convertit les chaînes de la vue en dimensions métier validées.
             int pixelsX = lireDimension(largeur);
             int pixelsY = lireDimension(hauteur);
+
+            // Le cast long empêche le produit de déborder avant la comparaison.
             if ((long) pixelsX * pixelsY > Integer.MAX_VALUE - 8)
                 throw new IllegalArgumentException("Les dimensions demandées sont trop grandes.");
             
             try {
+                // Le traitement potentiellement coûteux est délégué au service d'image.
                 image = extraction.redimensionner(image, pixelsX, pixelsY);
             } catch (OutOfMemoryError e) {
+                // Transforme une erreur technique de la JVM en message destiné à l'utilisateur.
                 throw new IllegalArgumentException("Mémoire insuffisante pour ces dimensions.", e);
             }
         }
+
+        // Le service choisit lui-même le prochain nom schemaNNN.png disponible.
         return extraction.enregistrer(image, dossier);
     }
+
+    // ---------------------------------------------------------------------
+    // Commandes relatives à la pile de calques.
+    // ---------------------------------------------------------------------
 
     /** Crée le modèle indépendant associé à un nouvel onglet de calques. */
     public DocumentCalques creerDocumentCalques()
@@ -169,6 +195,10 @@ public class Controller
         document.deplacer(souris);
     }
 
+    // ---------------------------------------------------------------------
+    // Persistance du projet multi-calques.
+    // ---------------------------------------------------------------------
+
     /** Enregistre tous les calques et le dessin dans un projet .calque. */
     public Path enregistrerCalque(DocumentCalques document, Dessin dessin,
             int largeur, int hauteur, Path dossier) throws IOException
@@ -176,6 +206,10 @@ public class Controller
         return FichierCalque.enregistrerNumerote(
                 document, dessin, largeur, hauteur, dossier);
     }
+
+    // ---------------------------------------------------------------------
+    // Commandes relatives aux traits vectoriels placés au-dessus des calques.
+    // ---------------------------------------------------------------------
 
     /** Ajoute un trait vectoriel au dessin. */
     public void ajouterTrait(Dessin dessin, Area forme, Color couleur)
@@ -265,6 +299,7 @@ public class Controller
     private int lireDimension(String texte)
     {
         try {
+            // strip accepte une saisie entourée d'espaces sans l'interpréter comme invalide.
             int valeur = Integer.parseInt(texte.strip());
             if (valeur > 0) {
                 return valeur;
@@ -279,7 +314,8 @@ public class Controller
     public static void main(String[] args)
     {
         SwingUtilities.invokeLater(() -> {
-            // Le contrôleur est injecté dans la vue au démarrage de l'application.
+            // Swing exige que la création et les mutations graphiques aient lieu sur l'EDT.
+            // Le contrôleur est ensuite injecté dans la vue au démarrage.
             Fenetre fenetre = new Fenetre(new Controller());
             fenetre.setVisible(true);
         });

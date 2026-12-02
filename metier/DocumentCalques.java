@@ -15,7 +15,10 @@ import java.util.List;
  */
 public class DocumentCalques
 {
+    /** Pile ordonnée du fond (indice 0) vers le premier plan. */
     private final ArrayList<Calque> calques = new ArrayList<>();
+
+    /** Service interne chargé de la sélection et des déplacements groupés. */
     private final GestionCalques gestionSelection = new GestionCalques();
 
     /** Retourne le nombre de calques, du fond vers le premier plan. */
@@ -30,8 +33,11 @@ public class DocumentCalques
     /** Ajoute une image au premier plan et retourne le calque créé. */
     public Calque ajouterCalque(String nom, BufferedImage image)
     {
+        // Une entité sans image ne pourrait ni être dimensionnée ni être dessinée.
         if (image == null)
             throw new IllegalArgumentException("L'image du calque est absente.");
+
+        // Ajouter en fin de liste place naturellement le nouveau calque au premier plan.
         Calque calque = new Calque(nom, image);
         calques.add(calque);
         return calque;
@@ -40,6 +46,7 @@ public class DocumentCalques
     /** Renomme le calque désigné. */
     public void renommerCalque(int index, String nom)
     {
+        // strip() enlève les espaces accidentels avant le stockage.
         if (nom == null || nom.isBlank())
             throw new IllegalArgumentException("Le nom du calque ne peut pas être vide.");
         calques.get(index).setNom(nom.strip());
@@ -48,8 +55,10 @@ public class DocumentCalques
     /** Applique une opacité commune aux calques sélectionnés. */
     public void modifierOpacite(int[] indices, int opacite)
     {
+        // AlphaComposite attendra ensuite une valeur normalisée entre 0 et 1.
         if (opacite < 0 || opacite > 100)
             throw new IllegalArgumentException("L'opacité doit être comprise entre 0 et 100.");
+        // La même commande s'applique à une sélection multiple.
         for (int index : indices)
             calques.get(index).setOpacite(opacite);
     }
@@ -57,6 +66,7 @@ public class DocumentCalques
     /** Modifie l'échelle d'affichage d'un calque. */
     public void modifierEchelle(int index, int echelle)
     {
+        // Une échelle nulle ou négative produirait une image impossible à rendre.
         if (echelle <= 0)
             throw new IllegalArgumentException("L'échelle doit être strictement positive.");
         calques.get(index).setEchelle(echelle);
@@ -65,6 +75,7 @@ public class DocumentCalques
     /** Affiche ou masque les calques désignés. */
     public void modifierVisibilite(int[] indices, boolean visible)
     {
+        // Masquer ne retire jamais l'image du document.
         for (int index : indices)
             calques.get(index).setVisible(visible);
     }
@@ -72,19 +83,25 @@ public class DocumentCalques
     /** Déplace un calque dans la pile, sans modifier son contenu. */
     public void changerOrdre(int index, int destination)
     {
+        // Les deux positions doivent désigner des entrées existantes.
         if (index < 0 || index >= calques.size()
                 || destination < 0 || destination >= calques.size())
             throw new IndexOutOfBoundsException("Position de calque invalide.");
+        // Un échange suffit car l'interface déplace d'un niveau à la fois.
         Collections.swap(calques, index, destination);
     }
 
     /** Retire plusieurs calques en traitant les indices du plus grand au plus petit. */
     public void retirerCalques(int[] indices)
     {
+        // Retirer un calque sélectionné invaliderait les références du service.
         gestionSelection.selectionner(List.of());
+
+        // Une liste d'Integer peut être triée sans modifier le tableau fourni par la vue.
         ArrayList<Integer> ordre = new ArrayList<>();
         for (int index : indices)
             ordre.add(index);
+        // Retirer depuis la fin empêche le décalage des indices encore à traiter.
         ordre.sort(Collections.reverseOrder());
         for (int index : ordre)
             calques.remove(index);
@@ -93,9 +110,11 @@ public class DocumentCalques
     /** Met à jour la sélection métier à partir de la sélection Swing. */
     public void selectionnerCalques(int[] indices)
     {
+        // La vue transmet des indices Swing; le métier travaille avec les entités.
         ArrayList<Calque> selection = new ArrayList<>();
         for (int index : indices)
             selection.add(calques.get(index));
+        // Le service reçoit toujours une nouvelle liste indépendante.
         gestionSelection.selectionner(selection);
     }
 
