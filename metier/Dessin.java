@@ -4,7 +4,6 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.image.BufferedImage;
@@ -276,7 +275,7 @@ public class Dessin
     }
 
     /** Calcule le rectangle englobant d'une collection de traits. */
-    private static Rectangle calculerLimites(List<Trait> source)
+    static Rectangle calculerLimites(List<Trait> source)
     {
         Rectangle limites = null;
         for (Trait trait : source) {
@@ -290,7 +289,7 @@ public class Dessin
     }
 
     /** Dessine une collection de traits dans un contexte graphique. */
-    private static void dessiner(Graphics2D graphique, List<Trait> source)
+    static void dessiner(Graphics2D graphique, List<Trait> source)
     {
         for (Trait trait : source) {
             // Les formes sont déjà les surfaces pleines produites par le BasicStroke.
@@ -299,64 +298,4 @@ public class Dessin
         }
     }
 
-    /** Valeur en lecture représentant une forme colorée. */
-    public static final class Trait
-    {
-        /** Surface vectorielle remplie qui représente le trait. */
-        private Area forme;
-
-        /** Couleur choisie au moment de la création du trait. */
-        private final Color couleur;
-
-        /** Copie la forme afin que l'appelant ne conserve aucun accès mutable. */
-        private Trait(Area forme, Color couleur)
-        {
-            this.forme = new Area(forme);
-            this.couleur = couleur;
-        }
-
-        /** Retourne une copie de la forme pour le rendu. */
-        public Shape getForme() { return new Area(forme); }
-
-        /** Retourne la couleur du trait. */
-        public Color getCouleur() { return couleur; }
-
-        /** Produit une copie autonome utilisée par le rendu et le presse-papiers. */
-        private Trait copier() { return new Trait(forme, couleur); }
-    }
-
-    /** Copie autonome de traits utilisée par le presse-papiers local. */
-    public static final class CopieTraits
-    {
-        /** Formes copiées, déconnectées du dessin d'origine. */
-        private final ArrayList<Trait> traits = new ArrayList<>();
-
-        /** Rectangle minimal contenant toutes les formes copiées. */
-        private final Rectangle limites;
-
-        /** Clone chaque trait et calcule une seule fois les limites de la copie. */
-        private CopieTraits(List<Trait> source)
-        {
-            for (Trait trait : source)
-                traits.add(trait.copier());
-            limites = calculerLimites(traits);
-        }
-
-        /** Retourne les limites de la copie. */
-        public Rectangle getLimites() { return new Rectangle(limites); }
-
-        /** Crée une image transparente ajustée au contenu copié. */
-        public BufferedImage creerImage()
-        {
-            // L'image est ajustée à la taille exacte de la copie.
-            BufferedImage image = new BufferedImage(limites.width, limites.height,
-                    BufferedImage.TYPE_INT_ARGB);
-            Graphics2D graphique = image.createGraphics();
-            // Translate les coordonnées absolues afin que la copie commence en (0, 0).
-            graphique.translate(-limites.x, -limites.y);
-            dessiner(graphique, traits);
-            graphique.dispose();
-            return image;
-        }
-    }
 }

@@ -15,6 +15,7 @@ import javax.swing.SwingUtilities;
 
 import metier.Calque;
 import metier.Dessin;
+import metier.CopieTraits;
 import metier.DocumentCalques;
 import metier.Extraction;
 import metier.FichierCalque;
@@ -260,7 +261,7 @@ public class Controller
     }
 
     /** Copie la sélection ou l'ensemble du dessin. */
-    public Dessin.CopieTraits copierTraits(Dessin dessin, boolean tout)
+    public CopieTraits copierTraits(Dessin dessin, boolean tout)
     {
         return dessin.copier(tout);
     }
@@ -272,7 +273,7 @@ public class Controller
     }
 
     /** Colle une copie de traits et retourne les limites du résultat. */
-    public Rectangle collerTraits(Dessin dessin, Dessin.CopieTraits copie, int decalage)
+    public Rectangle collerTraits(Dessin dessin, CopieTraits copie, int decalage)
     {
         return dessin.coller(copie, decalage);
     }

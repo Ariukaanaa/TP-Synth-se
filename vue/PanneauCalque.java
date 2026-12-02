@@ -1,15 +1,12 @@
 package vue;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Image;
 import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
@@ -27,37 +24,30 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.List;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
-import javax.swing.ButtonGroup;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
-import javax.swing.JColorChooser;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
-import javax.swing.JSlider;
 import javax.swing.JSplitPane;
 import javax.swing.JSpinner;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
-import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import controlleur.Controller;
 import metier.Calque;
+import metier.CopieTraits;
 import metier.Dessin;
 import metier.DocumentCalques;
 
@@ -70,10 +60,6 @@ import metier.DocumentCalques;
  */
 class PanneauCalque extends JPanel
 {
-    /** Type privé de presse-papiers utilisé pour conserver les formes vectorielles. */
-    private static final DataFlavor FORMAT_TRAITS = new DataFlavor(DataFlavor.javaJVMLocalObjectMimeType
-            + ";class=" + Dessin.CopieTraits.class.getName(), "Traits du dessin");
-
     /** Façade MVC par laquelle transitent toutes les commandes utilisateur. */
     private final Controller controleur;
 
@@ -89,26 +75,8 @@ class PanneauCalque extends JPanel
     /** Liste visuelle du catalogue d'images disponibles. */
     private final JList<ImageDisponible> listeImages;
 
-    /** Adaptateur Swing reconstruit à partir du document métier. */
-    private final DefaultListModel<Calque> calques = new DefaultListModel<>();
-
-    /** Liste des calques actifs, avec gestion personnalisée des clics hors cellule. */
-    private final JList<Calque> listeCalques = new ListeCalques(calques);
-
     /** Ajoute l'image du catalogue sélectionnée à la pile active. */
     private final JButton ajouterCalque = new JButton("Ajouter au calque");
-
-    /** Retire tous les calques sélectionnés. */
-    private final JButton retirer = new JButton("Retirer");
-
-    /** Ouvre le dialogue de renommage du calque unique sélectionné. */
-    private final JButton renommerCalque = new JButton("Renommer");
-
-    /** Monte le calque d'un niveau vers le premier plan. */
-    private final JButton monter = new JButton("Monter");
-
-    /** Descend le calque d'un niveau vers le fond. */
-    private final JButton descendre = new JButton("Descendre");
 
     /** Retire la dernière forme vectorielle ajoutée. */
     private final JButton annuler = new JButton("Annuler le dernier trait");
@@ -116,23 +84,8 @@ class PanneauCalque extends JPanel
     /** Efface l'ensemble des traits après confirmation. */
     private final JButton effacer = new JButton("Effacer les traits");
 
-    /** Supprime uniquement les traits actuellement sélectionnés. */
-    private final JButton supprimerSelection = new JButton("Supprimer");
-
     /** Enregistre la pile, ses propriétés et le dessin dans un fichier CALQUE. */
     private final JButton enregistrer = new JButton("Enregistrer les calques");
-
-    /** État de visibilité appliqué aux calques choisis. */
-    private final JCheckBox visible = new JCheckBox("Visible");
-
-    /** Curseur d'opacité exprimé en pourcentage. */
-    private final JSlider opacite = new JSlider(0, 100, 50);
-
-    /** Libellé qui affiche une valeur unique ou « Opacités mixtes ». */
-    private final JLabel valeurOpacite = new JLabel("Opacité");
-
-    /** Facteur d'échelle du calque unique sélectionné. */
-    private final JSpinner echelleCalque = new JSpinner(new SpinnerNumberModel(100, 10, 500, 10));
 
     /** Toile chargée du rendu et des interactions de souris. */
     private final ZoneDessin zoneDessin;
@@ -140,38 +93,17 @@ class PanneauCalque extends JPanel
     /** Conteneur défilable de la toile, également responsable du Ctrl+molette. */
     private final JScrollPane defilementDessin;
 
-    /** Copie tous les traits, indépendamment de la sélection courante. */
-    private final JButton copierDessin = new JButton("Copier le dessin");
-
-    /** Bouton de mode conservé comme champ pour être activé lors d'un collage. */
-    private final JRadioButton selection = new JRadioButton("Sélection");
-
-    /** Permet de masquer les traits sans les effacer du modèle. */
-    private final JCheckBox afficherTraits = new JCheckBox("Afficher les traits", true);
-
-    /** Sous-panneau visible uniquement lorsque l'outil gomme est actif. */
-    private final JPanel reglageGomme = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-
-    /** Valeur textuelle du zoom actuellement appliqué. */
-    private final JLabel niveauZoom = new JLabel("100 %");
-
-    /** Bouton d'augmentation du zoom par pas de 25 %. */
-    private final JButton zoomAvant = new JButton("+");
-
-    /** Bouton de diminution du zoom par pas de 25 %. */
-    private final JButton zoomArriere = new JButton("−");
-
     /** Zoom entier compris entre 25 et 300. */
     private int zoom = 100;
-
-    /** Couleur choisie pour les prochains traits et pour l'échantillon. */
-    private Color couleurStylo = Color.BLACK;
 
     /** Départage la liste d'images et la liste de calques lors d'une copie. */
     private boolean copierDepuisImages;
 
-    /** Empêche les listeners de modifier le métier pendant un rafraîchissement Swing. */
-    private boolean miseAJourControles;
+    /** Barre autonome qui regroupe les outils de dessin et leurs réglages. */
+    private final BarreOutilsDessin barreOutils;
+
+    /** Liste et commandes qui modifient la pile de calques active. */
+    private final PanneauGestionCalques panneauCalques;
 
     /** Crée le premier onglet avec un catalogue d'images initialement vide. */
     PanneauCalque(Controller controleur)
@@ -190,6 +122,8 @@ class PanneauCalque extends JPanel
         this.images = images;
         listeImages = new JList<>(images);
         zoneDessin = new ZoneDessin(controleur, document, dessin, this::actualiserBoutonsDessin);
+        panneauCalques = new PanneauGestionCalques(controleur, document, zoneDessin,
+            this::actualiserBoutonsDessin, () -> copierDepuisImages = false);
         // La sous-classe intercepte uniquement Ctrl+molette; le défilement normal reste natif.
         defilementDessin = new JScrollPane(zoneDessin) {
             @Override
@@ -209,6 +143,8 @@ class PanneauCalque extends JPanel
                 }
             }
         };
+        barreOutils = new BarreOutilsDessin(zoneDessin, () -> copier(false), () -> copier(true),
+            this::coller, this::changerZoom);
 
         // Partie gauche : la grande zone de composition défilable.
         JPanel toile = new JPanel(new BorderLayout());
@@ -224,7 +160,7 @@ class PanneauCalque extends JPanel
         JPanel colonne = new JPanel(new BorderLayout(0, 6));
         JPanel listes = new JPanel(new GridLayout(2, 1, 0, 6));
         listes.add(creerPanneauImages());
-        listes.add(creerPanneauCalques());
+        listes.add(panneauCalques);
         colonne.add(listes, BorderLayout.CENTER);
         colonne.add(commandesDessin, BorderLayout.SOUTH);
         // Une largeur stable empêche les listes d'écraser la toile.
@@ -234,7 +170,7 @@ class PanneauCalque extends JPanel
         // Le séparateur permet à l'utilisateur de choisir la place accordée aux listes.
         JSplitPane contenu = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, toile, colonne);
         contenu.setResizeWeight(1);
-        add(creerBarreOutils(), BorderLayout.NORTH);
+        add(barreOutils, BorderLayout.NORTH);
         add(contenu, BorderLayout.CENTER);
 
         // Connexion des boutons aux méthodes de la toile ou du panneau.
@@ -258,7 +194,6 @@ class PanneauCalque extends JPanel
         ajouterRaccourci(KeyEvent.VK_DELETE, 0, "supprimerSelection", zoneDessin::supprimerSelection);
 
         // Place tous les contrôles dans un état cohérent avant le premier affichage.
-        actualiserCalqueSelectionne();
         actualiserBoutonsDessin();
     }
 
@@ -266,125 +201,6 @@ class PanneauCalque extends JPanel
     PanneauCalque nouveauPanneau()
     {
         return new PanneauCalque(controleur, images);
-    }
-
-    /** Assemble les trois lignes de commandes situées au-dessus de la toile. */
-    private JPanel creerBarreOutils()
-    {
-        // Ligne 1 : modes; ligne 2 : style; ligne 3 : presse-papiers et zoom.
-        JPanel barre = new JPanel(new GridLayout(3, 1));
-        JPanel modes = creerModes();
-        barre.add(modes);
-        barre.add(creerReglagesStylo());
-        JPanel outils = new JPanel(new FlowLayout(FlowLayout.LEFT));
-
-        // Actions de presse-papiers.
-        JButton copier = new JButton("Copier");
-        copier.addActionListener(evenement -> copier(false));
-        copierDessin.addActionListener(evenement -> copier(true));
-        JButton coller = new JButton("Coller");
-        coller.addActionListener(evenement -> coller());
-        outils.add(copier);
-        outils.add(copierDessin);
-        outils.add(coller);
-
-        // Commandes de zoom centrées sur la partie visible de la toile.
-        zoomArriere.setToolTipText("Dézoomer");
-        zoomAvant.setToolTipText("Zoomer");
-        zoomArriere.addActionListener(evenement -> changerZoom(-25));
-        zoomAvant.addActionListener(evenement -> changerZoom(25));
-        outils.add(zoomArriere);
-        outils.add(niveauZoom);
-        outils.add(zoomAvant);
-        // Réglage contextuel de la gomme, de 1 à 200 pixels logiques.
-        JSpinner taille = new JSpinner(new SpinnerNumberModel(ZoneDessin.TAILLE_GOMME_INITIALE, 1, 200, 1));
-        taille.addChangeListener(evenement -> zoneDessin.changerTailleGomme((Integer) taille.getValue()));
-        JLabel labelTaille = new JLabel("Taille de la gomme (px)");
-        labelTaille.setLabelFor(taille);
-        reglageGomme.add(labelTaille);
-        reglageGomme.add(taille);
-        // Ce réglage apparaît et disparaît selon le mode choisi.
-        reglageGomme.setVisible(false);
-        modes.add(reglageGomme);
-        barre.add(outils);
-        return barre;
-    }
-
-    /** Crée les boutons radio mutuellement exclusifs qui pilotent la souris. */
-    private JPanel creerModes()
-    {
-        // Le mode dessin est actif au démarrage pour permettre un tracé immédiat.
-        JRadioButton dessin = new JRadioButton("Dessin", true);
-        JRadioButton deplacement = new JRadioButton("Déplacer");
-        JRadioButton gomme = new JRadioButton("Gomme");
-        gomme.setToolTipText("Clique ou fais glisser pour effacer une partie des traits.");
-        // ButtonGroup garantit qu'un seul outil reste sélectionné à la fois.
-        ButtonGroup modes = new ButtonGroup();
-        modes.add(dessin);
-        modes.add(deplacement);
-        modes.add(gomme);
-        modes.add(selection);
-        selection.setToolTipText("Clique sur un trait ou trace un rectangle. Fais glisser la sélection pour la déplacer.");
-        // Chaque bouton transmet simplement le nouveau mode à ZoneDessin.
-        dessin.addActionListener(evenement -> changerMode(ZoneDessin.Mode.DESSIN));
-        deplacement.addActionListener(evenement -> changerMode(ZoneDessin.Mode.DEPLACEMENT));
-        gomme.addActionListener(evenement -> changerMode(ZoneDessin.Mode.GOMME));
-        selection.addActionListener(evenement -> changerMode(ZoneDessin.Mode.SELECTION));
-
-        // FlowLayout conserve une barre compacte alignée à gauche.
-        JPanel panneau = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        panneau.add(dessin);
-        panneau.add(deplacement);
-        panneau.add(gomme);
-        panneau.add(selection);
-        return panneau;
-    }
-
-    /** Crée les contrôles de couleur, largeur, visibilité et suppression. */
-    private JPanel creerReglagesStylo()
-    {
-        JPanel panneau = new JPanel(new FlowLayout(FlowLayout.LEFT));
-
-        // Petit carré coloré qui montre la couleur actuelle sans ouvrir le dialogue.
-        JLabel echantillon = new JLabel();
-        echantillon.setOpaque(true);
-        echantillon.setBackground(couleurStylo);
-        echantillon.setBorder(BorderFactory.createLineBorder(Color.GRAY));
-        echantillon.setPreferredSize(new Dimension(14, 14));
-        // JColorChooser renvoie null lorsque l'utilisateur annule le choix.
-        JButton couleur = new JButton("Couleur");
-        couleur.addActionListener(evenement -> {
-            Color choix = JColorChooser.showDialog(this, "Couleur du stylo", couleurStylo);
-            if (choix != null) {
-                // Synchronise l'état du panneau, l'échantillon et la toile.
-                couleurStylo = choix;
-                echantillon.setBackground(choix);
-                zoneDessin.changerCouleur(choix);
-            }
-        });
-        panneau.add(couleur);
-        panneau.add(echantillon);
-        // La largeur est bornée pour éviter les valeurs nulles ou excessives.
-        JSpinner largeur = new JSpinner(new SpinnerNumberModel(2, 1, 50, 1));
-        largeur.addChangeListener(evenement -> zoneDessin.changerLargeur((Integer) largeur.getValue()));
-        JLabel labelLargeur = new JLabel("Largeur (px)");
-        labelLargeur.setLabelFor(largeur);
-        panneau.add(labelLargeur);
-        panneau.add(largeur);
-        // Masquer les traits ne change pas leur présence dans le modèle.
-        afficherTraits.addActionListener(evenement -> zoneDessin.afficherTraits(afficherTraits.isSelected()));
-        panneau.add(afficherTraits);
-        supprimerSelection.setToolTipText("Supprimer les traits sélectionnés (Suppr)");
-        supprimerSelection.addActionListener(evenement -> zoneDessin.supprimerSelection());
-        panneau.add(supprimerSelection);
-        return panneau;
-    }
-
-    /** Applique le mode et affiche son éventuel réglage contextuel. */
-    private void changerMode(ZoneDessin.Mode mode)
-    {
-        zoneDessin.changerMode(mode);
-        reglageGomme.setVisible(mode == ZoneDessin.Mode.GOMME);
     }
 
     /** Modifie le zoom autour du centre du viewport lorsque l'action vient d'un bouton. */
@@ -423,9 +239,7 @@ class PanneauCalque extends JPanel
         vue.setViewPosition(new Point(Math.max(0, Math.min(x, taille.width - visible.width)),
                 Math.max(0, Math.min(y, taille.height - visible.height))));
         // Les boutons sont désactivés lorsqu'une limite vient d'être atteinte.
-        niveauZoom.setText(zoom + " %");
-        zoomArriere.setEnabled(zoom > 25);
-        zoomAvant.setEnabled(zoom < 300);
+        barreOutils.actualiserZoom(zoom);
     }
 
     /** Ajoute par défaut un raccourci utilisant la touche Ctrl. */
@@ -469,7 +283,7 @@ class PanneauCalque extends JPanel
         }
 
         // Récupère les choix des deux listes sans encore décider lequel utiliser.
-        Calque calque = listeCalques.getSelectedValue();
+        Calque calque = panneauCalques.getCalqueSelectionne();
         ImageDisponible disponible = listeImages.getSelectedValue();
         BufferedImage image;
         // Le dernier focus permet de copier l'image disponible plutôt que le calque actif.
@@ -505,12 +319,10 @@ class PanneauCalque extends JPanel
         Transferable transfert = pressePapiers.getContents(null);
 
         // Le format JVM local préserve les formes vectorielles et leurs couleurs.
-        if (transfert != null && transfert.isDataFlavorSupported(FORMAT_TRAITS)) {
-            Dessin.CopieTraits copie = (Dessin.CopieTraits) transfert.getTransferData(FORMAT_TRAITS);
+        if (transfert != null && transfert.isDataFlavorSupported(ContenuPressePapiers.FORMAT_TRAITS)) {
+            CopieTraits copie = (CopieTraits) transfert.getTransferData(ContenuPressePapiers.FORMAT_TRAITS);
             // Le collage bascule automatiquement dans le mode le plus adapté.
-            selection.setSelected(true);
-            afficherTraits.setSelected(true);
-            reglageGomme.setVisible(false);
+            barreOutils.preparerCollageTraits();
             zoneDessin.collerTraits(copie);
             return;
         }
@@ -572,84 +384,6 @@ class PanneauCalque extends JPanel
         return panneau;
     }
 
-    /** Construit la liste des calques actifs et tous leurs contrôles. */
-    private JPanel creerPanneauCalques()
-    {
-        JPanel panneau = new JPanel(new BorderLayout());
-        panneau.setBorder(BorderFactory.createTitledBorder("Calques actifs"));
-        // La sélection multiple permet d'agir simultanément sur opacité et visibilité.
-        listeCalques.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-
-        // Échap dans la liste vide explicitement la sélection de calques.
-        listeCalques.getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "deselectionner");
-        listeCalques.getActionMap().put("deselectionner", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent evenement) { listeCalques.clearSelection(); }
-        });
-        listeCalques.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusGained(FocusEvent evenement)
-            {
-                // Une prochaine copie concernera prioritairement un calque actif.
-                copierDepuisImages = false;
-                zoneDessin.annulerSelection();
-            }
-        });
-        // Attend la fin d'un ajustement Swing pour ne synchroniser qu'une fois le modèle.
-        listeCalques.addListSelectionListener(evenement -> {
-            if (!evenement.getValueIsAdjusting())
-                actualiserCalqueSelectionne();
-        });
-        panneau.add(new JScrollPane(listeCalques), BorderLayout.CENTER);
-
-        // Les groupes de commandes sont empilés verticalement sous la liste.
-        JPanel commandes = new JPanel();
-        commandes.setLayout(new BoxLayout(commandes, BoxLayout.Y_AXIS));
-        // Première ligne : libellé, curseur d'opacité et case de visibilité.
-        JPanel transparence = new JPanel(new BorderLayout());
-        valeurOpacite.setLabelFor(opacite);
-        transparence.add(valeurOpacite, BorderLayout.WEST);
-        transparence.add(opacite, BorderLayout.CENTER);
-        transparence.add(visible, BorderLayout.EAST);
-        commandes.add(transparence);
-
-        // Deuxième ligne : mise à l'échelle du calque unique sélectionné.
-        JPanel tailleCalque = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-        JLabel labelEchelle = new JLabel("Taille (%)");
-        labelEchelle.setLabelFor(echelleCalque);
-        tailleCalque.add(labelEchelle);
-        tailleCalque.add(echelleCalque);
-        commandes.add(tailleCalque);
-
-        // Dernières lignes : ordre de pile, renommage et suppression.
-        JPanel ordre = new JPanel(new GridLayout(2, 2, 4, 2));
-        ordre.add(descendre);
-        ordre.add(monter);
-        ordre.add(renommerCalque);
-        ordre.add(retirer);
-        commandes.add(ordre);
-        panneau.add(commandes, BorderLayout.SOUTH);
-
-        // Le ChangeListener fournit un aperçu continu pendant le glisser du curseur.
-        opacite.addChangeListener(evenement -> modifierOpacite());
-        echelleCalque.addChangeListener(evenement -> modifierEchelle());
-        // Le mouseReleased force une dernière synchronisation à la valeur exacte.
-        opacite.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseReleased(MouseEvent evenement)
-            {
-                if (SwingUtilities.isLeftMouseButton(evenement) && opacite.isEnabled())
-                    modifierOpacite();
-            }
-        });
-        visible.addActionListener(evenement -> modifierVisibilite());
-        monter.addActionListener(evenement -> changerOrdre(1));
-        descendre.addActionListener(evenement -> changerOrdre(-1));
-        renommerCalque.addActionListener(evenement -> demanderNomCalque());
-        retirer.addActionListener(evenement -> retirerCalques());
-        return panneau;
-    }
-
     /** Ajoute une image au catalogue partagé sans encore créer de calque. */
     void ajouterImage(String nom, BufferedImage image)
     {
@@ -691,148 +425,9 @@ class PanneauCalque extends JPanel
 
         // La création est confiée au contrôleur, puis la projection Swing est reconstruite.
         Calque calque = controleur.ajouterCalque(document, entree.nom, entree.image);
-        synchroniserCalques();
-        // Le nouveau calque se trouve toujours à la fin, donc au premier plan.
-        int dernier = calques.size() - 1;
-        listeCalques.setSelectedIndex(dernier);
-        listeCalques.ensureIndexIsVisible(dernier);
+        panneauCalques.ajouterCalque(calque);
         // La toile adapte ses dimensions et les boutons sont recalculés.
         zoneDessin.afficherCalque(calque);
-        actualiserBoutonsDessin();
-    }
-
-    /** Reconstruit le modèle de liste Swing depuis le modèle métier. */
-    private void synchroniserCalques()
-    {
-        // DefaultListModel appartient à Swing; il n'est pas la source de vérité.
-        calques.clear();
-        for (Calque calque : document.getCalques())
-            calques.addElement(calque);
-    }
-
-    /** Synchronise la sélection métier et l'état de tous les contrôles. */
-    private void actualiserCalqueSelectionne()
-    {
-        // L'indice unique sert aux commandes d'ordre; -1 signifie aucune sélection.
-        int index = listeCalques.getSelectedIndex();
-        List<Calque> calquesSelectionnes = listeCalques.getSelectedValuesList();
-        boolean selection = !calquesSelectionnes.isEmpty();
-        boolean calqueUnique = calquesSelectionnes.size() == 1;
-        // Le contrôleur convertit les indices Swing en références métier.
-        controleur.selectionnerCalques(document, listeCalques.getSelectedIndices());
-        zoneDessin.repaint();
-
-        // Le verrou bloque les ChangeListener pendant les setValue programmatiques.
-        miseAJourControles = true;
-        int valeur = selection ? calquesSelectionnes.get(0).getOpacite() : 50;
-        opacite.setValue(valeur);
-        echelleCalque.setValue(calqueUnique ? calquesSelectionnes.get(0).getEchelle() : 100);
-        // Une sélection multiple peut contenir plusieurs opacités et visibilités.
-        boolean opacitesMixtes = false;
-        boolean tousVisibles = selection;
-        for (Calque calque : calquesSelectionnes) {
-            opacitesMixtes |= calque.getOpacite() != valeur;
-            tousVisibles &= calque.estVisible();
-        }
-        visible.setSelected(tousVisibles);
-        miseAJourControles = false;
-
-        if (opacitesMixtes)
-            valeurOpacite.setText("Opacités mixtes");
-        else
-            valeurOpacite.setText(selection ? "Opacité " + valeur + " %" : "Opacité");
-        // Tous les contrôles sont activés selon le nombre exact de calques choisis.
-        opacite.setEnabled(selection);
-        echelleCalque.setEnabled(calqueUnique);
-        visible.setEnabled(selection);
-        retirer.setEnabled(selection);
-        renommerCalque.setEnabled(calqueUnique);
-        monter.setEnabled(calqueUnique && index < calques.size() - 1);
-        descendre.setEnabled(calqueUnique && index > 0);
-    }
-
-    /** Applique la valeur du curseur à tous les calques choisis. */
-    private void modifierOpacite()
-    {
-        // Ignore les appels provoqués par actualiserCalqueSelectionne.
-        if (!miseAJourControles && !listeCalques.isSelectionEmpty()) {
-            int valeur = opacite.getValue();
-            controleur.modifierOpacite(document, listeCalques.getSelectedIndices(), valeur);
-            valeurOpacite.setText("Opacité " + valeur + " %");
-            zoneDessin.repaint();
-        }
-    }
-
-    /** Applique l'échelle uniquement lorsqu'un seul calque est sélectionné. */
-    private void modifierEchelle()
-    {
-        if (!miseAJourControles && listeCalques.getSelectedIndices().length == 1) {
-            Calque calque = listeCalques.getSelectedValue();
-            controleur.modifierEchelle(document, listeCalques.getSelectedIndex(),
-                    (Integer) echelleCalque.getValue());
-            // afficherCalque agrandit la toile si la nouvelle taille dépasse ses limites.
-            zoneDessin.afficherCalque(calque);
-        }
-    }
-
-    /** Affiche ou masque en une commande tous les calques choisis. */
-    private void modifierVisibilite()
-    {
-        controleur.modifierVisibilite(document, listeCalques.getSelectedIndices(), visible.isSelected());
-        zoneDessin.repaint();
-    }
-
-    /** Déplace le calque unique d'un niveau dans l'ordre de rendu. */
-    private void changerOrdre(int direction)
-    {
-        int index = listeCalques.getSelectedIndex();
-        int destination = index + direction;
-        // Les boutons sont normalement désactivés aux bords, mais cette garde sécurise l'appel.
-        if (index < 0 || destination < 0 || destination >= calques.size())
-            return;
-
-        // La liste et le dessin suivent le même ordre, du fond vers le premier plan.
-        // La resynchronisation recrée la liste dans le nouvel ordre métier.
-        controleur.changerOrdreCalque(document, index, destination);
-        synchroniserCalques();
-        listeCalques.setSelectedIndex(destination);
-        listeCalques.ensureIndexIsVisible(destination);
-        zoneDessin.repaint();
-    }
-
-    /** Demande un nom à l'utilisateur pour le calque unique actif. */
-    private void demanderNomCalque()
-    {
-        int index = listeCalques.getSelectedIndex();
-        if (index < 0)
-            return;
-        String nom = JOptionPane.showInputDialog(this, "Nom du calque actif", calques.get(index).getNom());
-        if (nom != null && !nom.isBlank())
-            renommerCalque(index, nom.strip());
-    }
-
-    /** Renomme via MVC puis reconstruit la cellule Swing correspondante. */
-    void renommerCalque(int index, String nom)
-    {
-        controleur.renommerCalque(document, index, nom);
-        synchroniserCalques();
-        listeCalques.setSelectedIndex(index);
-    }
-
-    /** Retire la sélection multiple et choisit un voisin lorsqu'il en reste. */
-    private void retirerCalques()
-    {
-        int[] indices = listeCalques.getSelectedIndices();
-        if (indices.length == 0)
-            return;
-        // Efface d'abord la sélection visuelle pour ne garder aucune référence obsolète.
-        listeCalques.clearSelection();
-        controleur.retirerCalques(document, indices);
-        synchroniserCalques();
-        // Sélectionne l'élément qui a pris la place du premier calque supprimé.
-        if (!calques.isEmpty())
-            listeCalques.setSelectedIndex(Math.min(indices[0], calques.size() - 1));
-        zoneDessin.repaint();
         actualiserBoutonsDessin();
     }
 
@@ -844,8 +439,7 @@ class PanneauCalque extends JPanel
         effacer.setEnabled(contientTraits);
         // Un projet peut être enregistré avec des calques, des traits, ou les deux.
         enregistrer.setEnabled(contientTraits || document.getNombreCalques() > 0);
-        copierDessin.setEnabled(contientTraits);
-        supprimerSelection.setEnabled(zoneDessin.contientSelection());
+        barreOutils.actualiserEtatDessin(contientTraits, zoneDessin.contientSelection());
     }
 
     /** Demande confirmation avant une suppression irréversible de tous les traits. */
@@ -879,130 +473,4 @@ class PanneauCalque extends JPanel
         }
     }
 
-    /**
-     * JList spécialisée qui permet de désélectionner en cliquant dans la
-     * zone vide située sous la dernière cellule.
-     */
-    private static class ListeCalques extends JList<Calque>
-    {
-        /** Réutilise directement le modèle de liste fourni par le panneau. */
-        ListeCalques(DefaultListModel<Calque> calques) { super(calques); }
-
-        /** Intercepte le clic avant que le comportement standard de JList ne s'exécute. */
-        @Override
-        protected void processMouseEvent(MouseEvent evenement)
-        {
-            // Seul le début d'un clic gauche doit pouvoir vider la sélection.
-            if (evenement.getID() == MouseEvent.MOUSE_PRESSED && SwingUtilities.isLeftMouseButton(evenement)) {
-                int index = locationToIndex(evenement.getPoint());
-                Rectangle cellule = index < 0 ? null : getCellBounds(index, index);
-                // Swing renvoie la cellule la plus proche, y compris sous le dernier calque.
-                if (cellule == null || !cellule.contains(evenement.getPoint())) {
-                    clearSelection();
-                    requestFocusInWindow();
-                    // consume empêche JList de resélectionner la cellule la plus proche.
-                    evenement.consume();
-                    return;
-                }
-            }
-            // Tous les vrais clics de cellule gardent le comportement Swing habituel.
-            super.processMouseEvent(evenement);
-        }
-    }
-
-    /**
-     * Objet transférable capable d'exposer soit une image, soit des traits dans
-     * leur format vectoriel interne et simultanément sous forme d'image.
-     */
-    private static class ContenuPressePapiers implements Transferable
-    {
-        /** Image standard; null lorsque le contenu original est vectoriel. */
-        private final BufferedImage image;
-
-        /** Copie vectorielle; null lorsque le contenu original est une image. */
-        private final Dessin.CopieTraits traits;
-
-        /** Construit un transfert qui annonce uniquement imageFlavor. */
-        ContenuPressePapiers(BufferedImage image)
-        {
-            this.image = image;
-            this.traits = null;
-        }
-
-        /** Construit un transfert qui annonce le format vectoriel et une image de secours. */
-        ContenuPressePapiers(Dessin.CopieTraits traits)
-        {
-            this.image = null;
-            this.traits = traits;
-        }
-
-        /** Liste les formats dans l'ordre de préférence pour le collage. */
-        @Override
-        public DataFlavor[] getTransferDataFlavors()
-        {
-            return traits == null ? new DataFlavor[] {DataFlavor.imageFlavor}
-                    : new DataFlavor[] {FORMAT_TRAITS, DataFlavor.imageFlavor};
-        }
-
-        /** Vérifie si le consommateur peut demander le format indiqué. */
-        @Override
-        public boolean isDataFlavorSupported(DataFlavor format)
-        {
-            return DataFlavor.imageFlavor.equals(format) || (traits != null && FORMAT_TRAITS.equals(format));
-        }
-
-        /** Fournit les traits originaux ou leur rendu bitmap selon le format demandé. */
-        @Override
-        public Object getTransferData(DataFlavor format) throws UnsupportedFlavorException
-        {
-            // Le contrat Transferable impose cette exception pour un format inconnu.
-            if (!isDataFlavorSupported(format))
-                throw new UnsupportedFlavorException(format);
-            if (FORMAT_TRAITS.equals(format))
-                return traits;
-            // Un consommateur externe reçoit toujours une BufferedImage compatible.
-            return traits == null ? image : traits.creerImage();
-        }
-    }
-
-    /** Valeur de liste regroupant le nom, l'image originale et sa miniature. */
-    private static class ImageDisponible
-    {
-        /** Nom présenté à l'utilisateur et repris lors de la création d'un calque. */
-        private final String nom;
-
-        /** Image en pleine résolution utilisée par le futur calque. */
-        private final BufferedImage image;
-
-        /** Version réduite calculée une fois pour les affichages successifs. */
-        private final ImageIcon miniature;
-
-        /** Prépare immédiatement la miniature lors de l'ajout au catalogue. */
-        ImageDisponible(String nom, BufferedImage image)
-        {
-            this.nom = nom;
-            this.image = image;
-            miniature = PanneauResultats.creerMiniature(image);
-        }
-    }
-
-    /** Renderer Swing qui associe miniature et nom dans la liste d'images. */
-    private static class RenduImageDisponible extends DefaultListCellRenderer
-    {
-        /** Conserve les couleurs standard de sélection tout en ajoutant l'icône. */
-        @Override
-        public Component getListCellRendererComponent(JList<?> liste, Object valeur, int index,
-                boolean selectionne, boolean focus)
-        {
-            // La liste est typée ImageDisponible; le renderer Swing reçoit toutefois Object.
-            ImageDisponible entree = (ImageDisponible) valeur;
-            JLabel etiquette = (JLabel) super.getListCellRendererComponent(
-                    liste, entree.nom, index, selectionne, focus);
-            // Un espacement et une bordure aèrent chaque ligne du catalogue.
-            etiquette.setIcon(entree.miniature);
-            etiquette.setIconTextGap(10);
-            etiquette.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-            return etiquette;
-        }
-    }
 }
