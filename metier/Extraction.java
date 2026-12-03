@@ -102,40 +102,16 @@ public class Extraction
                     "Les quatre côtés doivent être de la même couleur. Laisse une marge de fond autour du schéma.");
         }
 
-        // Limites exclusives des boucles qui parcourent la sélection.
-        int finX = selection.x + selection.width;
-        int finY = selection.y + selection.height;
 
         // Valeurs initiales inversées : le premier pixel utile les remplacera.
-        int minX = finX;
-        int minY = finY;
-        int maxX = -1;
-        int maxY = -1;
+        int minX = selection.x;
+        int minY = selection.y;
+        int maxX = selection.width + selection.x ;
+        int maxY = selection.height + selection.y ;
 
-        // Les pixels distincts du fond définissent le plus petit rectangle à conserver.
-        for (int y = selection.y; y < finY; y++) 
-        {
-            for (int x = selection.x; x < finX; x++) 
-            {
-                if (!estFond(source.getRGB(x, y), couleurFond)) 
-                {
-                    // Agrandit progressivement la boîte englobante du contenu utile.
-                    minX = Math.min(minX, x);
-                    minY = Math.min(minY, y);
-                    maxX = Math.max(maxX, x);
-                    maxY = Math.max(maxY, y);
-                }
-            }
-        }
-
-        // maxX garde -1 si aucun pixel ne diffère de la couleur du fond.
-        if (maxX == -1)
-            throw new IllegalArgumentException("Aucun schéma détecté dans la sélection.");
         
-
-        // Le +1 convertit deux coordonnées inclusives en une dimension en pixels.
-        int largeur = maxX - minX + 1;
-        int hauteur = maxY - minY + 1;
+        int largeur = maxX - minX;
+        int hauteur = maxY - minY;
 
         // ARGB est indispensable pour rendre le fond transparent à l'étape suivante.
         BufferedImage copie = new BufferedImage(largeur, hauteur, BufferedImage.TYPE_INT_ARGB);

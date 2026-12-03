@@ -115,7 +115,7 @@ class PanneauSource extends JPanel
         }
     }
 
-    /** Envoie le rectangle au contrôleur et transfère l'image obtenue aux résultats. */
+    /** Envoie le rectangle au contrôleur et transfère l'image obtenue aux résultats. */ 
     private void decouper()
     {
         try {
