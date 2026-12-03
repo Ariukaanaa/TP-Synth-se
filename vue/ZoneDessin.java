@@ -131,6 +131,7 @@ class ZoneDessin extends JPanel
             annulerSelection();
         // Les outils de précision utilisent un curseur en forme de croix.
         setCursor(Cursor.getPredefinedCursor(mode == ModeDessin.GOMME || mode == ModeDessin.SELECTION
+                || mode == ModeDessin.PIPETTE
                 ? Cursor.CROSSHAIR_CURSOR : Cursor.DEFAULT_CURSOR));
         controleur.terminerDeplacementCalques(document);
         terminerTrace();

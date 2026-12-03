@@ -82,7 +82,7 @@ public class Extraction
         }
     }
 
-    /** Découpe le contenu utile et rend transparent le fond relié au bord. */
+    /** Supprime le fond extérieur puis recadre l'image autour des pixels restants. */
     public BufferedImage decouper(BufferedImage source, Rectangle selection)
     {
         // Rectangle couvrant exactement tous les pixels valides de la source.
@@ -96,37 +96,49 @@ public class Extraction
         // Le coin supérieur gauche sert de couleur de référence pour le fond.
         int couleurFond = source.getRGB(selection.x, selection.y);
 
-        // Une bordure uniforme prouve qu'une marge de fond entoure le schéma.
+        // Une bordure uniforme sert de point de départ pour retirer le fond extérieur.
         if (!bordUniforme(source, selection, couleurFond)) {
             throw new IllegalArgumentException(
                     "Les quatre côtés doivent être de la même couleur. Laisse une marge de fond autour du schéma.");
         }
-
-
-        // Valeurs initiales inversées : le premier pixel utile les remplacera.
-        int minX = selection.x;
-        int minY = selection.y;
-        int maxX = selection.width + selection.x ;
-        int maxY = selection.height + selection.y ;
-
-        
-        int largeur = maxX - minX;
-        int hauteur = maxY - minY;
-
-        // ARGB est indispensable pour rendre le fond transparent à l'étape suivante.
-        BufferedImage copie = new BufferedImage(largeur, hauteur, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < hauteur; y++)
-        {
-            for (int x = 0; x < largeur; x++) 
-                // Translate les coordonnées locales de la copie vers celles de la source.
-                copie.setRGB(x, y, source.getRGB(minX + x, minY + y));
-            
-        }
-
-        // Seul le fond relié aux bords est supprimé; les zones internes sont conservées.
+        BufferedImage copie = copierZone(source, selection);
         supprimerFondExterieur(copie, couleurFond);
-        
-        return copie ; 
+        return recadrerContenu(copie);
+    }
+
+    /** Copie les pixels d'une zone dans une image indépendante avec canal alpha. */
+    private static BufferedImage copierZone(BufferedImage source, Rectangle zone)
+    {
+        BufferedImage copie = new BufferedImage(zone.width, zone.height, BufferedImage.TYPE_INT_ARGB);
+        int[] ligne = new int[zone.width];
+        for (int y = 0; y < zone.height; y++) {
+            source.getRGB(zone.x, zone.y + y, zone.width, 1, ligne, 0, zone.width);
+            copie.setRGB(0, y, zone.width, 1, ligne, 0, zone.width);
+        }
+        return copie;
+    }
+
+    /** Retire les marges transparentes autour du plus petit rectangle contenant le schéma. */
+    private static BufferedImage recadrerContenu(BufferedImage image)
+    {
+        int gauche = image.getWidth();
+        int haut = image.getHeight();
+        int droite = -1;
+        int bas = -1;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getRGB(x, y) >>> 24) == 0)
+                    continue;
+                gauche = Math.min(gauche, x);
+                haut = Math.min(haut, y);
+                droite = Math.max(droite, x);
+                bas = Math.max(bas, y);
+            }
+        }
+        if (droite < 0)
+            throw new IllegalArgumentException("Aucun schéma détecté dans la sélection.");
+
+        return copierZone(image, new Rectangle(gauche, haut, droite - gauche + 1, bas - haut + 1));
     }
 
     /**
@@ -226,20 +238,21 @@ public class Extraction
         return true;
     }
 
-    /** Retourne la distance absolue entre deux composantes de couleur. */
-    private int ecart(int a, int b) {
-        return Math.abs(a - b);
+    /** Un pixel transparent appartient déjà au fond, quelle que soit sa couleur RVB. */
+    private boolean estFond(int pixel, int fond) {
+        if ((pixel >>> 24) == 0)
+            return true;
+        return (fond >>> 24) != 0 && couleursProches(pixel, fond, tolerance);
     }
 
-    /** Compare uniquement les composantes RVB avec la tolérance configurée. */
-    private boolean estFond(int pixel, int fond) {
-        // Le constructeur avec true conserve l'alpha, même s'il n'intervient pas ici.
+    /** Compare les composantes RVB indépendamment de la transparence. */
+    static boolean couleursProches(int pixel, int fond, int tolerance) {
         Color c1 = new Color(pixel, true);
         Color c2 = new Color(fond, true);
 
-        return ecart(c1.getRed(), c2.getRed()) <= tolerance
-            && ecart(c1.getGreen(), c2.getGreen()) <= tolerance
-            && ecart(c1.getBlue(), c2.getBlue()) <= tolerance;
+        return Math.abs(c1.getRed() - c2.getRed()) <= tolerance
+            && Math.abs(c1.getGreen() - c2.getGreen()) <= tolerance
+            && Math.abs(c1.getBlue() - c2.getBlue()) <= tolerance;
     }
 
     /** Redimensionne une image par moyenne des pixels de chaque zone source. */

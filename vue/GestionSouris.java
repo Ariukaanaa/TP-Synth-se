@@ -1,10 +1,12 @@
 package vue;
 
 import java.awt.Cursor;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
 import metier.Calque;
@@ -57,6 +59,23 @@ class GestionSouris extends MouseAdapter
         else if (zone.mode == ModeDessin.DESSIN && zone.traitsVisibles
                 && SwingUtilities.isLeftMouseButton(evenement))
             zone.tracer(zone.positionDessin(evenement));
+        else if (zone.mode == ModeDessin.PIPETTE && SwingUtilities.isLeftMouseButton(evenement))
+            preleverCouleur(evenement);
+    }
+
+    /** Convertit le clic en pixel de la toile et applique la pipette via le contrôleur. */
+    private void preleverCouleur(MouseEvent evenement)
+    {
+        double zoom = zone.getZoom();
+        // La partie entière désigne le pixel visé, même si le zoom l'affiche sur plusieurs pixels.
+        Point point = new Point((int) Math.floor(evenement.getX() / zoom),
+                (int) Math.floor(evenement.getY() / zoom));
+        try {
+            zone.controleur.supprimerCouleurFond(zone.document, point);
+            zone.repaint();
+        } catch (IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(zone, e.getMessage(), "Pipette", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     @Override

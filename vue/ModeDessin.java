@@ -1,4 +1,4 @@
 package vue;
 
-/** Les quatre comportements exclusifs disponibles pour la souris. */
-enum ModeDessin { DESSIN, DEPLACEMENT, GOMME, SELECTION }
+/** Les outils exclusifs disponibles sur la toile. */
+enum ModeDessin { DESSIN, DEPLACEMENT, GOMME, SELECTION, PIPETTE }

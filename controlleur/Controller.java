@@ -172,6 +172,12 @@ public class Controller
         return document.estSelectionne(calque);
     }
 
+    /** Transmet au modèle le point prélevé avec la pipette. */
+    public void supprimerCouleurFond(DocumentCalques document, Point point)
+    {
+        document.supprimerCouleurFond(point);
+    }
+
     /** Démarre un déplacement groupé. */
     public void commencerDeplacementCalques(DocumentCalques document, Point souris)
     {

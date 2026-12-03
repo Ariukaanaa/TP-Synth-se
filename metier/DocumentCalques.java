@@ -129,6 +129,15 @@ public class DocumentCalques
         return selection.contains(calque);
     }
 
+    /** Applique la pipette à l'unique calque visible sélectionné. */
+    public void supprimerCouleurFond(Point point)
+    {
+        if (selection.size() != 1 || !selection.get(0).estVisible() || selection.get(0).getOpacite() == 0)
+            throw new IllegalArgumentException("Sélectionne un seul calque visible pour utiliser la pipette.");
+
+        selection.get(0).supprimerCouleurFond(point.x, point.y);
+    }
+
     /** Lance un déplacement groupé depuis la position de la souris. */
     public void commencerDeplacement(Point souris)
     {

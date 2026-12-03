@@ -10,11 +10,17 @@ import java.awt.image.BufferedImage;
  */
 public class Calque
 {
+    /** Écart maximal par composante RVB pour la couleur choisie avec la pipette. */
+    private static final int TOLERANCE_PIPETTE = 5;
+
     /** Nom lisible affiché dans la liste des calques et enregistré dans le projet. */
     private String nom;
 
-    /** Pixels originaux du calque; le placement et l'échelle sont stockés à part. */
-    private final BufferedImage image;
+    /** Image de référence utilisée pour chaque nouveau choix de couleur de fond. */
+    private final BufferedImage imageOriginale;
+
+    /** Image rendue sur la toile et enregistrée dans le projet. */
+    private BufferedImage image;
 
     /** Position horizontale du coin supérieur gauche sur la toile. */
     private int x;
@@ -38,6 +44,7 @@ public class Calque
     Calque(String nom, BufferedImage image)
     {
         this.nom = nom;
+        this.imageOriginale = image;
         this.image = image;
     }
 
@@ -84,6 +91,38 @@ public class Calque
     void setEchelle(int echelle) { this.echelle = echelle; }
     /** Mutateur interne utilisé par {@link DocumentCalques}. */
     void setVisible(boolean visible) { this.visible = visible; }
+
+    /** Retire la couleur prélevée à la position indiquée sur la toile. */
+    void supprimerCouleurFond(int xToile, int yToile)
+    {
+        int xLocal = xToile - x;
+        int yLocal = yToile - y;
+        int largeurAffichee = getLargeurAffichee();
+        int hauteurAffichee = getHauteurAffichee();
+        if (xLocal < 0 || yLocal < 0 || xLocal >= largeurAffichee || yLocal >= hauteurAffichee)
+            throw new IllegalArgumentException("Clique sur la couleur à retirer dans le calque sélectionné.");
+
+        int largeur = imageOriginale.getWidth();
+        int hauteur = imageOriginale.getHeight();
+        // Ramène le centre du pixel affiché aux coordonnées de l'image originale.
+        int xPixel = (int) ((2L * xLocal + 1) * largeur / (2L * largeurAffichee));
+        int yPixel = (int) ((2L * yLocal + 1) * hauteur / (2L * hauteurAffichee));
+        int fond = imageOriginale.getRGB(xPixel, yPixel);
+        if ((fond >>> 24) == 0)
+            throw new IllegalArgumentException("Ce pixel est déjà transparent dans l'image d'origine.");
+
+        // Repart de l'original à chaque essai et conserve l'image du catalogue intacte.
+        BufferedImage resultat = new BufferedImage(largeur, hauteur, BufferedImage.TYPE_INT_ARGB);
+        for (int ligne = 0; ligne < hauteur; ligne++) {
+            for (int colonne = 0; colonne < largeur; colonne++) {
+                int pixel = imageOriginale.getRGB(colonne, ligne);
+                if ((pixel >>> 24) != 0 && Extraction.couleursProches(pixel, fond, TOLERANCE_PIPETTE))
+                    pixel = 0;
+                resultat.setRGB(colonne, ligne, pixel);
+            }
+        }
+        image = resultat;
+    }
 
     /** Affiche naturellement le nom du calque dans les composants Swing. */
     @Override

@@ -92,18 +92,22 @@ class BarreOutilsDessin extends JPanel
         JRadioButton deplacement = new JRadioButton("Déplacer");
         JRadioButton gomme = new JRadioButton("Gomme");
         gomme.setToolTipText("Clique ou fais glisser pour effacer une partie des traits.");
+        JRadioButton pipette = new JRadioButton("Pipette");
+        pipette.setToolTipText("Sélectionne un calque visible, puis clique sur sa couleur de fond.");
         // ButtonGroup garantit qu'un seul outil reste sélectionné à la fois.
         ButtonGroup modes = new ButtonGroup();
         modes.add(dessin);
         modes.add(deplacement);
         modes.add(gomme);
         modes.add(selection);
+        modes.add(pipette);
         selection.setToolTipText("Clique sur un trait ou trace un rectangle. Fais glisser la sélection pour la déplacer.");
         // Chaque bouton transmet simplement le nouveau mode à ZoneDessin.
         dessin.addActionListener(evenement -> changerMode(zoneDessin, ModeDessin.DESSIN));
         deplacement.addActionListener(evenement -> changerMode(zoneDessin, ModeDessin.DEPLACEMENT));
         gomme.addActionListener(evenement -> changerMode(zoneDessin, ModeDessin.GOMME));
         selection.addActionListener(evenement -> changerMode(zoneDessin, ModeDessin.SELECTION));
+        pipette.addActionListener(evenement -> changerMode(zoneDessin, ModeDessin.PIPETTE));
 
         // FlowLayout conserve une barre compacte alignée à gauche.
         JPanel panneau = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -111,6 +115,7 @@ class BarreOutilsDessin extends JPanel
         panneau.add(deplacement);
         panneau.add(gomme);
         panneau.add(selection);
+        panneau.add(pipette);
         return panneau;
     }
 
