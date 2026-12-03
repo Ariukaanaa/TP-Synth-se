@@ -31,7 +31,7 @@ import vue.Fenetre;
 public class Controller
 {
     /** Service métier configuré avec la tolérance de détection du fond. */
-    private final Extraction extraction = new Extraction(40);
+    private final Extraction extraction = new Extraction(15);
 
     /** Images découpées, conservées dans le même ordre que la liste de la vue. */
     private final List<BufferedImage> schemas = new ArrayList<>();
